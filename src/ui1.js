@@ -1,7 +1,8 @@
 // ===== UI 1: state on this device, who may do what, playing moves out one by one, taking back =====
 const $ = s => document.querySelector(s), esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const {opp,BEDS,RULE} = E, RM = matchMedia('(prefers-reduced-motion: reduce)').matches, QS = new URLSearchParams(location.search);
-const LISTONLY = QS.get('applist')==='1';                 // the app only wants to know which games are in progress: read, tell, do nothing else
+const INAPP = !!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.app), APPDEL = INAPP?QS.get('appdelete'):null;
+const LISTONLY = QS.get('applist')==='1'||!!APPDEL;      // the app only wants to know which games are in progress (and first delete one of them): read, tell, do nothing else
 const LS = {get(k,d){ try{ const v=localStorage.getItem('honeyroof.'+k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ if(LISTONLY) return true; try{ localStorage.setItem('honeyroof.'+k,JSON.stringify(v)); return true; }catch(e){ return false; } }};
 const prefs = Object.assign({coach:true,explain:true,alerts:false,seen:{},fx:true,music:true,haptic:true,gfx:'auto',view:'garden',fast:false,lvl:0,roof:'a',wishes:true,glow:true},LS.get('prefs',{})||{});
 const savePrefs = () => LS.set('prefs',prefs);
@@ -11,6 +12,8 @@ if(!LISTONLY&&NEAR.alertsDefault()){ prefs.alerts=true; savePrefs(); }
 NEAR.alertTopic = () => prefs.alerts?ALERT.topic(alertId()):'';
 
 const SX = typeof SFX!=='undefined'?SFX:{init(){},unlock(){},play(){},music(){},on(){},musicOn(){},hold(){},pause(){}};
+// Pocket Table has sound switches of its own: window.__appAudio = {fx, music}, and 'appaudio' when they change. A sound plays only when both are on
+const appOff = k => (window.__appAudio||{})[k]===false, sxSet = () => { SX.on(prefs.fx&&!appOff('fx')); SX.musicOn(prefs.music&&!appOff('music')); };
 const snd = (n,o) => { try{ SX.play(n,o); }catch(_){} };
 function hap(kind){ if(!prefs.haptic) return;
   try{ if(NEAR.on){ window.webkit.messageHandlers.app.postMessage({op:'haptic',kind}); return; } }catch(_){}
@@ -23,7 +26,7 @@ let WD = NOVIEW, viewKind = '';
 // stack holds the states so far, S is the last one and always up to date. V is what the screen shows: it follows S as each move is played out.
 const okGame = (g,k) => !!(g&&typeof g==='object'&&g.gid===k&&Array.isArray(g.moves)&&g.names&&g.names.A&&g.names.B&&g.net);
 let games = LS.get('games',{})||{}, book = LS.get('book',{})||{}; for(const k of Object.keys(games)) if(!okGame(games[k],k)) delete games[k];      // a damaged entry mustn't take the whole list with it
-if(LISTONLY){ tellOngoing(); return; }
+if(LISTONLY){ if(APPDEL&&games[APPDEL]){ delete games[APPDEL]; try{ localStorage.setItem('honeyroof.games',JSON.stringify(games)); }catch(_){} if(NEAR.on) NEAR.keep(x=>x!==APPDEL); } tellOngoing(); return; }
 let G=null, stack=null, S=null, V=null, applied=0, myName=LS.get('name','');
 const ui = {home:true,sheet:null,sel:null,toastQ:[],joining:null,invite:null,joinBox:false,nearBox:false,asTable:false,over:false,overSeen:null,quietUntil:0,quietCap:0,peek:null,info:null,tips:false,tip:null,cap:'',hint:null};
 const quiet = () => Date.now()<ui.quietUntil;

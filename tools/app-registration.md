@@ -22,4 +22,5 @@ What the iOS session needs once the website is live and tested. Port 47823 is re
 - Test player: `tests/bots/honeyroof.{js,json}` and `honeyroof_standins.js` are in already (aec310c).
 - Fonts: Caprasimo and Instrument Sans, one Google Fonts link. ggwave: one script tag, so `chirps` stays on.
 - One player against the computer works too; "2 players" is what the game is.
+- docs/LAYOUT.md sections 1 to 5 are done: the clock corner, big screens, the list, deleting (`canDelete`, `__deleteSaved`, `?appdelete=`) and the app's sound switches (`__appAudio`, `appaudio`). `tests/appside.py` checks them.
 - Nothing is hidden between the players, so the table device may make any move.

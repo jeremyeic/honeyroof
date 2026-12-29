@@ -80,6 +80,9 @@ def t_newcomer(b):     # the very first game: three lines, and a lesson if you'd
         if a.ev('X.S.cur===X.G.ai.seat'): break
         a.ev('(X.DO.home(),X.prefs.seen={})')
     a.tap('#lsheet [data-act=close]'); check('or it begins once the sheet is closed', a.wait('X.G.moves.length>0', 6))
+def t_appdrop(b):      # Pocket Table deletes an online game that is open: this device forgets it, the other plays on and could let it back in
+    a, c, code, _ = pair(b); n = c.ev('X.G.moves.length'); check('the open online game goes', a.p.evaluate(f"__deleteSaved('{code}')") is True and a.ev('X.ui.home&&!X.G') and a.ev('Object.keys(X.games).length') == 0)
+    time.sleep(2.5); check('and stays gone', a.ev('Object.keys(X.games).length') == 0 and a.ev('X.ui.home')); check('the other one still has it', c.ev('X.G.gid') == code and c.ev('X.G.moves.length') == n and not c.ev('X.ui.home'))
 def t_when(b):         # opening a game, or saving it again, is no change; a move is
     a = Dev(b, 'W'); solo(a); a.ev(MOVE); a.wait('X.live()||X.S.over', 20); g = a.ev('X.G.gid'); u = a.ev('X.G.updated'); time.sleep(.3); a.ev('X.DO.home()'); a.tap(f'[data-act=gopen][data-g="{g}"]'); a.wait('X.live()'); a.p.reload(); a.wait('window.__HR&&X.games')
     check('opening a game leaves its time alone', a.ev(f'X.games["{g}"].updated') == u, (u, a.ev(f'X.games["{g}"].updated'))); a.ev('X.ui.home') and a.tap(f'[data-act=gopen][data-g="{g}"]'); a.wait('X.live()'); a.ev(MOVE); check('a move does not', a.wait(f'X.games["{g}"].updated>{u}', 5))
