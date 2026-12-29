@@ -103,7 +103,7 @@ function rest(S,w,x,all,G,add,left){
 function reason(S,x,others,used){ const n=others.length||1; let best=null;
   for(const f of x.facts){ if(used.includes(f.t)||f.k[0]==='-') continue; const rest=others.reduce((s,o)=>{ const l=o.facts.filter(z=>z.k.replace('-','')===f.k); return s+(l.length?Math.max(...l.map(z=>z.pts)):0); },0)/n, turn=fam=>x.bal[fam]-others.reduce((s,o)=>s+o.bal[fam],0)/n;
     const later=others.length?(f.fam==='me'?FAM:f.fam==='gh'?['ground','honey']:[f.fam]).reduce((s,k)=>s+turn(k),0):0, v=f.pts-rest+(LATER[f.k]||.3)*Math.max(-4,Math.min(4,later)); f.score=v; if(!best||v>best.score+1e-9) best=f; }
-  return best||x.facts[0]; }
+  return best; }      // null: nothing to say that hasn't been said already
 
 // ---------- one idea beside another, in one sentence ----------
 function versus(S,w,y,x,G){                               // about y, seen from x
@@ -143,8 +143,8 @@ function* think(S,out){
   const ideas=found.filter((x,i)=>found.findIndex(y=>y.k===x.k)===i), top=ideas.slice(0,X.rivals);
   for(const x of top){ const f=yield* follow(x.Y,w,L.d-1,x.l); x.path=f.path; x.end=f.end; x.bal=balance(f.end,w,G); yield; }
   const slow=top.filter(x=>x.b).map(x=>x.Y.P[w].day-p.day); for(const x of top){ x.slow=slow.length?slow.reduce((a,b)=>a+b,0)/slow.length:0; x.facts=facts(S,w,x,found,G); yield; }
-  const pick=top.filter((x,i)=>top[0].v-x.v<=(S.pots?X.nearPot:X.near)&&!(i&&x.k==='open')).slice(0,X.list), used=[], tight=S.pots?G.cells.filter(c=>!p.grid[c]&&G.nb[c].filter(y=>G.open[y]&&!p.grid[y]).length===1).length:0;
-  for(const x of pick){ x.why=reason(S,x,top.filter(y=>y!==x),used); used.push(x.why.t); }
+  const near=top.filter((x,i)=>top[0].v-x.v<=(S.pots?X.nearPot:X.near)&&!(i&&x.k==='open')), pick=[], used=[], tight=S.pots?G.cells.filter(c=>!p.grid[c]&&G.nb[c].filter(y=>G.open[y]&&!p.grid[y]).length===1).length:0;
+  for(const x of near){ if(pick.length>=X.list) break; x.why=reason(S,x,top.filter(y=>y!==x),used); if(!x.why) continue; used.push(x.why.t); pick.push(x); }
   const vs=S.pots?versusPot:versus, labels=[]; for(const x of pick){ let t; if(x.b){ const n=called(S,x.b.id).n; t=short(`Take the ${n} for ${x.b.cost} honey`,`Take the ${n}, ${x.b.cost} honey`); } else if(S.pots){ t=x.k==='single'?'Put the pot in a single gap':x.k==='nook'&&tight<2?'Put the pot in the narrow corner':`Put the pot in ${x.at}`; if(labels.includes(t)) t=`Put the pot in ${x.at}`; } else { const n=x.Y.P[w].day-p.day; t=`Rest ${pl(n,'day')} for ${n} honey`; } labels.push(t); x.label=t; }
   const list=pick.map((x,i)=>{ const gap=pick[0].v-x.v, others=i?[pick[0]]:pick.slice(1); let m=[treatLine(S,w,x)];
     if(i) m.push(behind(gap)); else if(!others.length){ if(top.length>1){ const g=Math.floor(top[0].v-top[1].v); m.push(vs(S,w,top[1],x,G)); if(g>0) m.push(`Every other idea comes out at least ${pl(g,'point')} behind.`); } else if(S.pots) m.push(found.length>1?versusPot(S,w,found[1],x,G):'It’s your only bare square.'); else m.push(...alone(S,w,x)); } for(const y of others) m.push(vs(S,w,y,x,G));
