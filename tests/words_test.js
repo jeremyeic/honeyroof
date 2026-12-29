@@ -1,5 +1,5 @@
 // Holds every word of guide.js, lessons.js and deep.js against the engine: tests/run_words.py, or tests/run.sh words_test.js.
-if(typeof load==='function'&&typeof GUIDE==='undefined'&&typeof DEEP==='undefined') for(const f of ['guide','lessons','deep']) try{ load('src/'+f+'.js'); }catch(e){ print('FAIL cannot read src/'+f+'.js: '+e.message); }
+if(typeof load==='function'&&typeof GUIDE==='undefined'&&typeof DEEP==='undefined') for(const f of ['proto','guide','lessons','deep']) try{ load('src/'+f+'.js'); }catch(e){ print('FAIL cannot read src/'+f+'.js: '+e.message); }
 var only=typeof ONLY==='undefined'?'':ONLY, bad=0, n=0, said={}; const ok=(c,m)=>{ n++; if(!c){ bad++; const k=String(m).split(': ')[1]||m; said[k]=(said[k]||0)+1; if(said[k]<4) print('FAIL '+m); } }, same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const {W,N,BEDS,RULE,opp}=E, TYPES=['wishes granted','pots gained','two visitors in one move','harvests with hives','same day, again','moves that end the summer','beds for a treat','treat needed, none left','too dear','no room','places that do not fit','last days for free','roofs filled','not your turn','pot in hand','odd honey','lone squares left'];
 const seen={}; TYPES.forEach(k=>seen[k]=0); const saw=k=>{ if(!(k in seen)) throw new Error('uncounted '+k); seen[k]++; };
@@ -152,7 +152,7 @@ if(typeof GUIDE!=='undefined'&&(!only||only==='guide')){
 
 // ---------- the lessons ----------
 if(typeof LESSONS!=='undefined'&&(!only||only==='lessons')){
-  const AT=['roof','other','market','rest','cal','wishes','honey','hives','treats','undo','go','turn','score',null,...[0,1,2,3,4,5].map(i=>'bed'+i)], used={}; let many=0;
+  const AT=['roof','other','market','rest','cal','wishes','honey','hives','treats','undo','go','turn','score',null,...[0,1,2,3,4,5].map(i=>'bed'+i)], used={}; let many=0, coded=0;
   const act=(S,a,m)=>{ const y=E.why(S,a); ok(!y,`${m}: not allowed, ${y}: ${JSON.stringify(a)}`); return y?null:E.apply(S,a); };
   // from step k on. Where the player may choose the place, every place is tried and the rest of the lesson has to hold for each
   function on(L,S,k,m0,brief){ for(;k<L.steps.length;k++){ const s=L.steps[k], m=`${m0} step ${k+1}`; if(!S) return; told(s.say,s.now(S),m); if(s.want){ const a=s.want; ok(S.cur===L.seat&&!S.over,m+': it has to be the player’s turn'); ok(!!S.pots===(a.t==='pot'),m+': a pot first');
@@ -161,11 +161,14 @@ if(typeof LESSONS!=='undefined'&&(!only||only==='lessons')){
         if(a.t==='bed'&&a.c==null&&!brief){ for(const p of E.spots(S,L.seat,E.stall(S,a.i))){ many++; on(L,after({...a,...p}),k+1,`${m0} with bed ${a.i} at ${p.o}/${p.c}`,true); } }
         S=after(a.t==='bed'?{...a,o:s.place.o,c:s.place.c}:a); }
       else { ok(!s.place,m+': glows, but asks for nothing'); for(const b of s.reply||[]) S=S&&act(S,b,m); } } if(S&&L.id==='end') ok(!!S.over,m0+': plays to the very end'); else ok(S&&!S.over,m0+': the summer goes on'); return S; }
+  ok(typeof P!=='undefined','lessons: src/proto.js is missing');
   ok(LESSONS.length>=3&&LESSONS.length<=4&&new Set(LESSONS.map(l=>l.id)).size===LESSONS.length,'3 or 4 lessons');
   for(const L of LESSONS){ const m='lesson '+L.id; ok(L.title&&L.sub&&L.gid&&!BANNED.test(L.title+L.sub),m+': title'); ok(L.steps.length>=5&&L.steps.length<=9,m+': 5 to 9 steps, not '+L.steps.length); ok(L.steps.filter(s=>s.want).length>=2,m+': something to do');
     let S=E.newGame({gid:L.gid,roof:L.roof,x:L.x}); (L.start||[]).forEach((a,i)=>{ S=S&&act(S,a,`${m} start ${i+1}`); }); if(!S) continue; ok(S.cur===L.seat,m+': begins on the player’s turn');
     L.steps.forEach((s,i)=>{ const x=`${m} step ${i+1}`; used[s.at]=1; ok(AT.includes(s.at),x+': points nowhere: '+s.at); ok(sentences(s.say)>=1&&sentences(s.say)<=2,`${x}: ${sentences(s.say)} sentences`); ok(plain(s.say).length<=175,`${x}: ${plain(s.say).length} characters`); ok(!BANNED.test(s.say),x+': a word that must not be there: '+s.say); ok(Array.isArray(s.reply),x+': reply is a list'); ok('want' in s&&typeof s.now==='function',x+': complete'); });
-    on(L,S,0,m,false); }
-  print(`lessons: ${LESSONS.length}, ${LESSONS.map(l=>l.steps.length).join(' + ')} steps, ${many} other places for the beds that may go anywhere`);
+    const Z=on(L,S,0,m,false);
+    // once more the way the page does it: every move as its short code, replayed by proto.js
+    if(typeof P!=='undefined'){ const all=[...(L.start||[]),...L.steps.flatMap(s=>[...(s.want?[s.want.t==='bed'?{...s.want,...s.place}:s.want]:[]),...s.reply])].map(P.encode); ok(all.every(c=>P.MOVE.test(c)),m+': move codes'); ok(!!Z&&P.stateHash(P.top(P.replay({gid:L.gid,roof:L.roof,x:L.x||0,moves:all})))===P.stateHash(Z),m+': the page’s own replay ends in another position'); coded++; } }
+  print(`lessons: ${LESSONS.length}, ${LESSONS.map(l=>l.steps.length).join(' + ')} steps, ${many} other places for the beds that may go anywhere, ${coded} replayed as move codes`);
 }
 print(n+' checks'); print(bad?bad+' FAILED':'all passed');

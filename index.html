@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Honeyroof">
-<meta name="build" content="20261228-2215-342a6e60">
+<meta name="build" content="20261228-2223-a9c0e809">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1151,7 +1151,7 @@ const COACH = (() => {
 const {W,BEDS,RULE,WISH,pl} = E, opp = E.opp, T = AI.T, L = AI.LEVELS[AI.LEVELS.length-1];
 const X = {near:2.5, nearPot:1.5, list:3, rivals:4, pots:8, late:.25, early:.6};      // near: ideas further behind than this aren't worth reading
 // how much a reason gains when things a few moves on bear it out
-const LATER = {wish:.5,deny:.5,near:.3,again:.3,hives:.3,price:.3,full:.3,days:.3,gift:.2,harvest:.2,single:.2,fill:.15,nook:.1,one:.1,corner:.1,room:.1,keep:.05};
+const LATER = {wish:.5,deny:.5,near:.3,again:.3,both:.3,hives:.3,price:.3,full:.3,days:.3,gift:.2,harvest:.2,single:.2,fill:.15,nook:.1,one:.1,corner:.1,room:.1,keep:.05};
 const half = n => n/RULE.point;                                          // honey (or a day in the sun) in points
 
 // ---------- the words ----------
@@ -1193,7 +1193,9 @@ function facts(S,w,x,all,G){
   else if(got.length) add('wish','wish',got[0].n*1.5,`It grants the wish ${quote(got[0].q)} for ${got[0].n} points${got[0].n===RULE.wish[0]?', before {them} can':''}.`,{q:[got[0].q],n:got[0].n});
   for(const v of S.wishes){ if(v.by.includes(w)) continue; const [a,b]=WISH[v.k].now(p,G), [c]=WISH[v.k].now(y,G); if(c>a&&c<b&&c/b>=.6) add('near','wish',wishing(v,c,b,left)-wishing(v,a,b,left),`It brings you to ${c} of the ${b} ${UNIT[v.k]} for ${quote(v.k)}.`,{q:v.k,a:c,b}); }
   for(const f of gift){ if(f.g==='pot'&&!bare) continue; add('gift',f.g==='jar'?'honey':f.g==='treat'?'treat':'ground',f.g==='jar'?half(RULE.jar):f.g==='treat'?T.treat:1.8,`You reach the visitor on day ${f.d} first and get ${GIFT[f.g]}.`,{d:f.d,g:f.g}); }
-  if(x.again) add('again','me',x.next,y.day===q.day?`You land on day ${y.day} just like {them}, so you go again.`:`You only get to day ${y.day} and {them} is on day ${q.day}, so you go again.`,{d:y.day,e:q.day});
+  const more=x.again&&x.path[0]&&x.path[0].t==='bed'?x.path[0].id:null, open=[]; for(let i=0;i<E.reach(S);i++) open.push(E.stall(S,i));
+  if(more!=null&&open.includes(more)) add('both','me',x.next+.5,`You ${y.day===q.day?'land on':'only get to'} day ${y.day}, so you go again and can still take ${called(S,more).the}.`,{d:y.day,id:more});
+  else if(x.again) add('again','me',Math.min(2.5,x.next),y.day===q.day?`You land on day ${y.day} just like {them}, so you go again.`:`You only get to day ${y.day} and {them} is on day ${q.day}, so you go again.`,{d:y.day,e:q.day});
   const crop=Y.fx.filter(f=>f.k==='harvest'&&f.n); if(crop.length){ const n=crop.reduce((s,f)=>s+f.n,0), low=p.honey-(x.b?x.b.cost:0); add(low<6?'harvest':'-harvest','honey',Math.min(n,6)*.22,crop.length>1?`You pass ${crop.length} harvests and get ${n} honey right away.`:`You reach the harvest on day ${crop[0].d} and get ${n} honey right away.`,{d:crop.map(f=>f.d),n}); }
   const loose=()=>{                                       // what stays bare, and how well it hangs together
     const was=AI.rough(p.grid,G,x.left,T), now=AI.rough(y.grid,G,x.left,T), sq=RULE.bare+(T.sq-RULE.bare)*Math.min(1,x.left*4), better=was-now-x.cells.length*sq, whole=n0.find(l=>l.every(c=>x.cells.includes(c))), n=x.cells.length;
@@ -1209,10 +1211,10 @@ function facts(S,w,x,all,G){
     loose();
     const rate=z=>(BEDS[z].cost+BEDS[z].days)/BEDS[z].size, near=[]; for(let i=0;i<E.reach(S);i++) near.push(E.stall(S,i)); const best=near.length>1&&near.every(z=>z===b.id||rate(z)>rate(b.id)+1e-9), sq=RULE.bare+(T.sq-RULE.bare)*Math.min(1,left*4), price=`${b.cost} honey and ${pl(days,'day')}`;
     add('price','gh',Math.max(.05,b.size*sq-half(b.cost+days)+(best?.5:0)),best?`${b.size} squares for ${price} is the best price per square in reach.`:left<X.late?`Bare squares cost points soon, and this covers ${b.size} for ${price}.`:`It covers ${b.size} squares for ${rate(b.id)<=1.2?'only ':''}${price}.`,{s:b.size,c:b.cost,d:days,best});
-    if(left<=X.late&&days<3&&D>y.day) add('days','honey',half(Math.max(0,x.slow-days)),`It takes only ${pl(days,'day')}, and just ${pl(D-p.day,'day is','days are')} left for you.`,{d:days,left:D-p.day});
+    if(left<=X.late&&days<3&&D>y.day) add('days','honey',x.slow>days?half(x.slow-days)+.4:0,`It takes only ${pl(days,'day')}, and just ${pl(D-p.day,'day is','days are')} left for you.`,{d:days,left:D-p.day});
     // would the neighbour really take it? Ask their best answer to the best other thing you could do
     const alt=all.find(z=>z!==x&&z.k!==x.k&&!z.again&&!z.Y.over&&!z.Y.pots&&z.Y.cur!==w&&z.l.length), a=alt&&alt.l[0].a; if(a&&a.t==='bed'&&E.stall(alt.Y,a.i)===b.id){ const o=alt.l.find(z=>z.a.t!=='bed'||E.stall(alt.Y,z.a.i)!==b.id); if(o) add('deny','them',Math.min(3,alt.l[0].v-o.v),`{them} has the ${b.cost} honey for it and would probably take it next.`,{id:b.id,c:b.cost,alt:alt.a}); }
-  } else if(S.pots){ loose(); const n=x.fit; add('room','ground',.02+n*.01,n===x.reach?`All ${n} beds in reach still fit on your roof after this.`:`${n} of the ${x.reach} beds in reach still fit on your roof after this.`,{n,m:x.reach}); }
+  } else if(S.pots){ loose(); const n=x.fit; add('room','ground',.02+n*.01,!n?'It covers a bare square, and that saves a point of weeds.':n===x.reach?`All ${n} beds in reach still fit on your roof after this.`:`${n} of the ${x.reach} beds in reach still fit on your roof after this.`,{n,m:x.reach}); }
   else rest(S,w,x,all,G,add,left);
   return out; }
 
@@ -1250,14 +1252,14 @@ function versus(S,w,y,x,G){                               // about y, seen from 
   else if(x.b){ const n=dy; put(1,half(n)+.1,`bring ${n} honey`); const d=x.facts.find(f=>f.k==='deny'); put(-1,d?x.b.size:x.b.size*.8,d?`leave ${called(S,x.b.id).the} to {them}`:`leave these ${x.b.size} squares bare`); }
   if(y.again!==x.again) put(y.again?1:-1,1.1,y.again?'let you go again':'give {them} the next turn');
   if(y.b&&x.b&&y.patches!==x.patches) put(x.patches-y.patches,1.2*(y.patches-x.patches),`leave ${pl(y.patches,'bare patch','bare patches')} instead of ${x.patches}`);
-  const far=z=>!!z.b&&E.needsTreat(z.a.i), won=z=>z.Y.fx.filter(f=>f.k==='wish'), met=z=>z.Y.fx.filter(f=>f.k==='gift'); if(far(y)!==far(x)) put(far(y)?-1:1,T.treat,far(y)?'take a treat for the cat':'need no treat for the cat');
+  const far=z=>!!z.b&&E.needsTreat(z.a.i), won=z=>z.Y.fx.filter(f=>f.k==='wish'), met=z=>z.Y.fx.filter(f=>f.k==='gift'); if(y.b&&far(y)!==far(x)) put(far(y)?-1:1,T.treat,far(y)?'take a treat for the cat':'need no treat for the cat');
   if(won(y).length>won(x).length){ const f=won(y).find(z=>!won(x).some(q=>q.q===z.q)); if(f) put(1,f.n,`grant ${quote(f.q)}`); } else if(won(y).length<won(x).length) put(-1,5,won(y).length?'grant only one wish':'don’t grant a wish',won(y).length?null:'doesn’t grant a wish');
   if(met(y).length>met(x).length) put(1,1.6,`get you to the visitor on day ${met(y)[0].d}`); else if(met(y).length<met(x).length) put(-1,1.6,`don’t get you to the visitor on day ${met(x)[0].d}`,`doesn’t get you to the visitor on day ${met(x)[0].d}`);
   const by=(a,b)=>b[0]-a[0], who=y.b?cap(called(S,y.b.id).the):'Resting'; good.sort(by); bad.sort(by); const behind=y.v<x.v-.25, last=sg?'comes':'come';
   if(good.length&&bad.length) return y.v>x.v?`${who} ${bad[0][1]}, but ${good[0][1]}.`:`${who} ${good[0][1]}, but ${bad[0][1]}.`;
   const l=(good.length?good:bad).slice(0,2).map(z=>z[1]); if(!l.length) return `${who} ${last} out about the same.`; return good.length&&behind?`${who} ${l[0]}, but ${last} out behind a few turns on.`:`${who} ${l.join(' and ')}.`; }
 function versusPot(S,w,y,x,G){ const at=cap(y.at), won=z=>z.Y.fx.some(f=>f.k==='wish'); if(won(x)&&!won(y)) return `${at} doesn’t grant a wish.`; if(won(y)&&!won(x)) return `${at} grants a wish.`; if(y.patches!==x.patches) return `${at} leaves ${pl(y.patches,'bare patch','bare patches')} instead of ${x.patches}.`;
-  if(x.k.startsWith('near')&&!y.k.startsWith('near')) return `${at} brings no wish closer.`; if(y.fit!==x.fit) return `With the pot in ${y.at}, ${y.fit} of the ${x.reach} beds in reach still fit, not ${x.fit}.`; if(y.shut!==x.shut) return y.shut<x.shut?`${at} is more open, so a bed could still use it well.`:`${at} is more closed in, so beds need it less.`; return `${at} would do ${Math.abs(x.v-y.v)<.25?'just as well':'nearly as well'}.`; }
+  if(x.k.startsWith('near')&&!y.k.startsWith('near')) return `${at} brings no wish closer.`; if(y.fit!==x.fit) return `${at} leaves room for ${y.fit===x.reach?`all ${x.reach}`:`${y.fit||'none'} of the ${x.reach}`} beds in reach, not ${y.fit>x.fit?'just ':''}${x.fit||'none'}.`; if(y.shut!==x.shut) return y.shut<x.shut?`${at} is more open, so a bed could still use it well.`:`${at} is more closed in, so beds need it less.`; return `${at} would do ${Math.abs(x.v-y.v)<.25?'just as well':'nearly as well'}.`; }
 const treatLine = (S,w,x) => { const n=S.P[w].treats-1; return x.b&&E.needsTreat(x.a.i)?`The cat wants a treat to go that far, and you have ${n||'none'} left after that.`:''; };
 const behind = g => g<.5?'It’s about as good as the first idea.':`It comes out about ${pl(Math.max(1,Math.round(g)),'point')} behind the first idea.`;
 function alone(S,w,x){                                    // when there is nothing to compare with
@@ -1271,7 +1273,7 @@ function* think(S,out){
   else { const more=[]; found.push({a:{t:'rest'},k:'rest'}); for(let i=0;i<E.reach(S);i++){ const id=E.stall(S,i); if(BEDS[id].cost>p.honey) continue; const l=AI.places(S,w,id,L.k,T), a=q=>({a:{t:'bed',i,o:q.o,c:q.c},k:'bed'+id,b:BEDS[id]}); yield; for(const q of l) found.push(a(q)); const q=yield* wishPlace(S,w,id,G,l); if(q) more.push(a(q)); } found.push(...more); }
   // how each of them turns out
   for(const [n,x] of found.entries()){ x.n=n; x.Y=E.apply(S,x.a,true); const y=x.Y.P[w], q=S.P[opp(w)]; const r=yield* deep(x.Y,w,L.d-1); x.v=r.v; x.l=r.l; x.again=x.a.t!=='pot'&&!x.Y.over&&(y.day<q.day||y.day===q.day); x.patches=E.patches(x.Y,w).length; x.left=Math.max(0,(D-y.day)/D); x.cells=x.b?E.cellsAt(x.b.id,x.a.o,x.a.c):x.a.t==='pot'?[x.a.c]:[];
-    x.next=1; if(x.again&&x.l.length&&!x.Y.pots) x.next=Math.max(.3,Math.min(2.5,AI.judge(E.apply(x.Y,x.l[0].a,true),w,T)-AI.judge(x.Y,w,T)));
+    x.next=1; if(x.again&&x.l.length&&!x.Y.pots) x.next=Math.max(.3,Math.min(6,AI.judge(E.apply(x.Y,x.l[0].a,true),w,T)-AI.judge(x.Y,w,T)));
     if(S.pots){ x.at=rowOf(G,x.a.c); x.shut=4-G.nb[x.a.c].filter(y=>G.open[y]&&!p.grid[y]).length; x.k=spotKind(S,w,x,G); x.reach=Math.min(S.ring.length,RULE.reach+RULE.more); x.fit=0; for(let i=0;i<x.reach;i++) if(E.anySpot(x.Y,w,E.stall(S,i))) x.fit++; } yield; }
   found.sort((a,b)=>b.v-a.v||a.n-b.n);
   // one place for each idea, and where each of the best few leads
@@ -1283,7 +1285,7 @@ function* think(S,out){
   const vs=S.pots?versusPot:versus, labels=[]; for(const x of pick){ let t; if(x.b){ const n=called(S,x.b.id).n; t=short(`Take the ${n} for ${x.b.cost} honey`,`Take the ${n}, ${x.b.cost} honey`); } else if(S.pots){ t=x.k==='single'?'Put the pot in a single gap':x.k==='nook'&&tight<2?'Put the pot in the narrow corner':`Put the pot in ${x.at}`; if(labels.includes(t)) t=`Put the pot in ${x.at}`; } else { const n=x.Y.P[w].day-p.day; t=`Rest ${pl(n,'day')} for ${n} honey`; } labels.push(t); x.label=t; }
   const list=pick.map((x,i)=>{ const gap=pick[0].v-x.v, others=i?[pick[0]]:pick.slice(1); let m=[treatLine(S,w,x)];
     if(i) m.push(behind(gap)); else if(!others.length){ if(top.length>1){ const g=Math.floor(top[0].v-top[1].v); m.push(vs(S,w,top[1],x,G)); if(g>0) m.push(`Everything else comes out at least ${pl(g,'point')} behind.`); } else if(S.pots) m.push(found.length>1?versusPot(S,w,found[1],x,G):'It’s your only bare square.'); else m.push(...alone(S,w,x)); } for(const y of others) m.push(vs(S,w,y,x,G));
-    m=m.filter(t=>t&&t!==x.why.t); return {a:x.a,label:x.label,why:x.why.t,more:m.slice(0,3),k:x.why.k,n:x.why.n,gap,dbg:x}; });
+    m=m.filter(t=>t&&t!==x.why.t); return {a:x.a,label:x.label,why:x.why.t,more:m.slice(0,3),k:x.why.k,n:x.why.n,gap}; });
   out.push(...list); }
 // What kind of place a square is for a pot. Two squares of the same kind are the same idea.
 function spotKind(S,w,x,G){ const f=x.Y.fx.find(z=>z.k==='wish'); if(f) return 'wish'+f.q; for(const q of S.wishes) if(!q.by.includes(w)&&WISH[q.k].now(x.Y.P[w],G)[0]>WISH[q.k].now(S.P[w],G)[0]) return 'near'+q.k; return ['open','open','corner','nook','single'][x.shut]; }
@@ -2368,7 +2370,7 @@ outgoingLight = mix(outgoingLight, uTint.rgb * (.35 + dot(outgoingLight, vec3(.5
       run('bloom', 1, null, () => burst(f.w, mx, .5, mz, [FLOWER[b.f], '#9bd45a', FLOWER[b.f]], 7 + b.size * 3, {v: 2, up: 2.6, s: .13, life: 1.1}), FALL + 330); hop(f.w); return b.hives ? 1380 : 1180;
     },
     pot(f, m){ const h = HS[f.w], P = m ? m.P[f.w] : h.P; if (GH.on) ghost(null); if (m) keep(m); if (!P || !(P.pots || []).includes(f.c)) return 0; if (still) { present(true); return 200; } h.birth.set('p' + f.c, time + .1); h.sig = ''; show(f.w, P, h.weedy); const [x, z] = cellXY(f.c); run('puff', 1, null, () => { burst(f.w, x + .5, .1, z + .5, ['#e9c79f', '#d3683a'], 6, {k: 2, v: 1, up: .5, s: .2, g: 0, life: .5, a: .6}); burst(f.w, x + .5, .6, z + .5, ['#ff7fb0', '#ffd0e2', '#86c94a'], 12, {v: 1.2, up: 2.3, s: .12}); }, 230); run('shade', 600, () => { X.shadeDirty = true; }); return 720; },
-    rest(f, m){ if (m) keep(m); const h = HS[f.w]; for (const w of ['A', 'B']) HS[w].rest.visible = w === f.w; run('rest', 1500, k => { R.lazy = Math.min(1, k * 5) * Math.min(1, (1 - k) * 5); const s = R.lazy, e = s >= 1 ? 1 : 1 + 2.6 * Math.pow(s - 1, 3) + 1.6 * Math.pow(s - 1, 2); h.rest.scale.setScalar(Math.max(.01, e)); h.rest.rotation.z = .02 * Math.sin(k * 14); X.shadeDirty = true; }, () => { R.lazy = 0; h.rest.visible = false; X.shadeDirty = true; }); const d = h.deck; for (let i = 0; i < Math.min(6, f.n || 1); i++) { const s = spot(f.w, d[0] - .3 + (i % 3) * .3, d[1] + 1.3, d[2]); bit(s[0], s[1], s[2], (i % 3 - 1) * .25, 1.3 * s[3], .2, '#ffb81c', {k: 1, life: 1, s: .22 * s[3], g: 0, drag: .8, wait: .3 + i * .12}); } return 1350; },
+    rest(f, m){ if (m) keep(m); const h = HS[f.w]; for (const w of ['A', 'B']) HS[w].rest.visible = w === f.w; run('rest', 1500, k => { R.lazy = Math.min(1, k * 5) * Math.min(1, (1 - k) * 5); const s = R.lazy, e = s >= 1 ? 1 : 1 + 2.6 * Math.pow(s - 1, 3) + 1.6 * Math.pow(s - 1, 2); h.rest.scale.setScalar(Math.max(.01, e)); h.rest.rotation.z = .02 * Math.sin(k * 14); if (s < 1 || !h.restLit) X.shadeDirty = true; h.restLit = s >= 1; }, () => { R.lazy = 0; h.rest.visible = false; X.shadeDirty = true; }); const d = h.deck; for (let i = 0; i < Math.min(6, f.n || 1); i++) { const s = spot(f.w, d[0] - .3 + (i % 3) * .3, d[1] + 1.3, d[2]); bit(s[0], s[1], s[2], (i % 3 - 1) * .25, 1.3 * s[3], .2, '#ffb81c', {k: 1, life: 1, s: .22 * s[3], g: 0, drag: .8, wait: .3 + i * .12}); } return 1350; },
     walk(f, m){ if (m) keep(m); hop(f.w); return 420; },
     harvest(f){ const h = HS[f.w]; if (!(f.n > 0) || !h.hives) return 160; h.hives.forEach(([x, z], i) => { for (let j = 0; j < 4; j++) { const s = spot(f.w, x + (Math.random() - .5) * .2, .6, z); bit(s[0], s[1], s[2], (Math.random() - .5) * .5 * s[3], (2.3 + Math.random() * .8) * s[3], (Math.random() - .5) * .3 * s[3], j % 2 ? '#ffc93a' : '#ffab10', {k: 1, life: 1.15, s: (.2 + Math.random() * .06) * s[3], g: .3 * s[3], drag: .8, wait: i * .05 + j * .1}); } const s = spot(f.w, x, .75, z); bit(s[0], s[1], s[2], 0, .3, 0, '#fff2b0', {k: 3, life: .5, s: .4 * s[3], g: 0, wait: i * .05}); }); return 1050; },
     gift(f){ const g = X.gift[f.g] || X.gift.jar, h = HS[f.w], d = h.deck; h.g.add(g); g.visible = true; run('gift', 950, k => { const u = Math.min(1, k * 3), e = 1 + 2.6 * Math.pow(u - 1, 3) + 1.6 * Math.pow(u - 1, 2), v = sm(.72, 1, k); g.position.set(d[0] * (1 - .0), d[1] + 1.35 + .5 * EASE.out(u) - v * .5, d[2] + .3); g.scale.setScalar(Math.max(.01, 1.75 * e * (1 - v))); g.rotation.y = Math.sin(k * 7) * .5; }, () => { g.visible = false; }); burst(f.w, d[0], d[1] + 1.8, d[2] + .3, ['#fff2b0', '#ffd35c'], 9, {k: 3, v: 1.4, up: .8, g: 0, s: .2, life: .8, over: .3}); return 980; },
@@ -2871,7 +2873,7 @@ const SFX = (() => {
 const GUIDE = (() => {
 const {RULE,ROOFS,WISH,WISHES,BEDS,FLOWERS,geo,pl} = E;
 const [P1,P2] = RULE.wish, BIG = ROOFS.find(r=>!r.small), SMALL = ROOFS.find(r=>r.small), LAST = BIG.days, NEAR = RULE.reach, FAR = RULE.reach+RULE.more;
-const small = BEDS.map(b=>b.size), days = BEDS.map(b=>b.days), BIGGEST = Math.max(...small), SMALLEST = Math.min(...small);
+const SIZES = BEDS.map(b=>b.size), BIGGEST = Math.max(...SIZES), SMALLEST = Math.min(...SIZES);
 const G0 = E.newGame({gid:'guide',roof:BIG.id,x:1}), G1 = E.newGame({gid:'guide',roof:SMALL.id,x:1});
 const visits = (S,k) => S.gifts.filter(g=>!k||g.k===k).length, harvests = D => Math.floor(D/RULE.week);
 
@@ -2882,7 +2884,7 @@ const p = (...s) => s.map(x=>`<p>${x}</p>`).join(''), ul = (...s) => `<ul>${s.ma
 const table = (head,rows) => `<table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 // what stands on a roof, in words, with how many squares it takes
 const STANDS = {a:['a chimney','the chimney'],b:['a water tank','the water tank'],c:['a dome','the dome'],d:['an open courtyard in the middle','the courtyard'],f:['4 chimneys','a chimney'],h:['a skylight','the skylight']};
-const LOOKS = {a:'A plain block, good for a first game.',b:'Narrow at the top and wide below.',c:'Round, so it has many corners.',d:'A ring around a hole.',e:'It goes down in steps on two sides.',f:'Mind the squares behind the chimneys.',g:'Two wings, joined in the middle.',h:'The small one, for a short game.'};
+const LOOKS = {a:'A plain block, good for a first game.',b:'Narrow at the top and wide below.',c:'Round, so it has many corners.',d:'A ring around a hole.',e:'With steps at two of its corners.',f:'There’s only a narrow strip between each chimney and the edge.',g:'Two wings, joined in the middle.',h:'The small one, for a short game.'};
 const stands = G => STANDS[G.id]?`${STANDS[G.id][0]}${G.solid.length>1&&!/\d/.test(STANDS[G.id][0])?` (${G.solid.length} squares)`:''}`:'nothing';
 
 // ---------- worked examples: a game, `set` changes what the example needs, then the moves `acts` ----------
@@ -2896,7 +2898,7 @@ const EX = {
     now:(a,b)=>[a.P.A.day,a.P.A.honey,bed(a,1).size,bed(a,1).cost,bed(a,1).days,b.P.A.honey,b.P.A.day,FLOWERS[bed(a,1).f]==='lavender'&&a.cur==='A']},
   cat:{game:YARD, acts:acts('b1000'),
     say:'You take the 2nd bed after the cat. The cat sits down in its place, so your neighbour can choose from the 3rd, the 4th and the 5th.',
-    now:(a,b)=>[2,...[0,1,2].map(i=>[0,1,2,3,4,5].findIndex(j=>E.stall(a,j)===E.stall(b,i))+1),b.cur==='B']},
+    now:(a,b)=>[b.fx.find(f=>f.k==='bed').i+1,...[0,1,2].map(i=>[0,1,2,3,4,5].findIndex(j=>E.stall(a,j)===E.stall(b,i))+1),b.cur==='B']},
   again:{game:SHED, acts:acts('b1100 b1000 b070r'), from:2,
     say:'You’re on day 3 and your neighbour is on day 7. You plant a bed that takes 2 days and go to day 5. You’re still behind, so you go again.',
     now:(a,b)=>[a.P.A.day,a.P.B.day,bed(a,0).days,b.P.A.day,b.cur==='A']},
@@ -2914,7 +2916,7 @@ const EX = {
     now:(a,b)=>{ const g=b.fx.find(f=>f.k==='gift'); return [g.d,a.P.A.day,a.P.B.day,bed(a,1).days,RULE.jar,g.g==='jar'&&b.P.A.honey===a.P.A.honey-bed(a,1).cost+RULE.jar]; }},
   treat:{game:YARD, acts:acts('b4000'),
     say:'You want the small poppy bed, but it’s the 5th after the cat. You give the cat 1 of your 2 treats, pay the 2 honey the bed costs, and plant it.',
-    now:(a,b)=>[5,a.P.A.treats-b.P.A.treats,a.P.A.treats,bed(a,4).cost,FLOWERS[bed(a,4).f]==='poppy'&&bed(a,4).size===2&&a.P.A.honey-b.P.A.honey===bed(a,4).cost]},
+    now:(a,b)=>[b.fx.find(f=>f.k==='bed').i+1,a.P.A.treats-b.P.A.treats,a.P.A.treats,bed(a,4).cost,FLOWERS[bed(a,4).f]==='poppy'&&bed(a,4).size===2&&a.P.A.honey-b.P.A.honey===bed(a,4).cost]},
   // a whole game, to its end: every point of both
   score:{game:{gid:'last-days-341',roof:'h',x:0}, acts:acts('b030k b000j r b201i b0101 r r p0s r r b2104 p0m b100u r r b000c b001a b101i r b521d r b0000 r b170i p1n b2401 r b130i b0611'),
     rows:[['Honey','14: +7','4: +2'],['Wishes','5 and 2: +7','5: +5'],['Treats left','1: +1','2: +2'],['Bare squares','6: −6','5: −5'],['Patches','3: −6','1: −2'],['Together','<b>3</b>','<b>2</b>']],
@@ -2927,11 +2929,11 @@ const ex = id => `<div class="ex"><b>Example</b> ${text(EX[id])}</div>`;
 const examples = Object.entries(EX).map(([id,x])=>({id,say:text(x),play:()=>{ let S=put(E.newGame(x.game),x.set||{cur:null,last:null}), a=S; if(!x.set) S=a=E.newGame(x.game); const all=[]; for(const m of x.acts){ const no=E.why(S,m); if(no) throw new Error(id+': '+no); a=S; S=E.apply(S,m); all.push(S); } return {a,b:S,all}; },now:x.now}));
 
 // ---------- the wishes: what to do, and what counts, with this roof's numbers when there is one ----------
-const goal = (k,G) => WISH[k].now({grid:Array(E.N).fill(0),beds:[],hives:0},G)[1], both = k => { const a=goal(k,geo(BIG.id)), b=goal(k,geo(SMALL.id)); return a===b?String(a):`${a}`; };
+const goal = (k,G) => WISH[k].now({grid:Array(E.N).fill(0),beds:[],hives:0},G)[1];
 const WHAT = {
   lawn:   n=>[`Plant a square of ${Math.sqrt(n)} by ${Math.sqrt(n)} anywhere on the roof, with nothing bare inside it.`,'Flower pots count.'],
   rows:   n=>[`Plant ${n} whole rows, from one edge of the roof to the other.`,'Rows run from left to right; lines from top to bottom don’t count. They don’t have to be next to each other. If something stands in a row, or the roof has a gap there, only its squares of roof have to be planted. Flower pots count.'],
-  corners:n=>[`Plant all ${n} corners of the roof.`,'A corner is a square with no roof on two sides that meet. Steps in the edge of the roof make corners too. Flower pots count.'],
+  corners:n=>[`Plant all ${n} corners of the roof.`,'A corner is a square where the roof ends on two sides that meet, for example above it and to its left. Steps in the edge make corners too, but things that stand on the roof don’t. Flower pots count.'],
   chimney:(n,t)=>[`Plant all ${n} squares around ${t}.`,'The ones that touch it only at a corner count too. Flower pots count.'],
   meadow: n=>[`Join ${n} squares of the same flower.`,'They have to touch side by side, not only at a corner. It can be several beds. Flower pots don’t count.'],
   hum:    n=>[`Have ${n} hives on your roof.`,'All hives count, wherever they are.'],
@@ -2942,12 +2944,12 @@ const thing = G => G.solid.length?STANDS[G.id][1]:'';
 // the seven in general: numbers of the big roofs, then of the small one where it differs
 function wishText(k){ const big=ROOFS.filter(r=>!r.small&&WISH[k].on(geo(r.id))), n=[...new Set(big.map(r=>goal(k,geo(r.id))))].sort((a,b)=>a-b), s=WISH[k].on(geo(SMALL.id))?goal(k,geo(SMALL.id)):0, off=never(k);
   const w=k==='chimney'?['Plant every square around what stands on the roof: '+list(big.concat(s?[SMALL]:[]).map(r=>STANDS[r.id][1]),'or')+`. That’s ${list(ROOFS.filter(r=>WISH[k].on(geo(r.id))).map(r=>goal(k,geo(r.id))).filter((x,i,l)=>l.indexOf(x)===i).sort((a,b)=>a-b),'or')} squares.`,WHAT[k]()[1]]:k==='corners'?['Plant every corner of the roof.',WHAT[k]()[1]+` There are ${n[0]} to ${n[n.length-1]} of them, depending on the roof.`]:WHAT[k](n[0]);
-  return h4('{wish} '+WISH[k].name)+p(w[0]+(s&&s!==n[0]&&k!=='corners'&&k!=='chimney'?` On ${SMALL.name} it’s ${s}.`:''),w[1]+(off.length?` This wish never comes up on ${list(off)}.`:'')); }
+  return h4('{wish} '+WISH[k].name)+p(w[0]+(s&&s!==n[0]&&k!=='corners'&&k!=='chimney'?` On ${SMALL.name} it’s ${s}.`:''),w[1]+(off.length?` This wish never comes up on ${list(off,'or')}.`:'')); }
 
 // ---------- the sections: [id, title, body] ----------
 const SECTIONS = [
 ['idea','What you’re trying to do',()=>p(
-  `You and your neighbour live in a small hill town, and you both have the same bare roof. You have one summer to turn it into a garden.`,
+  `You and your neighbour live in a small hill town. Each of you has a bare roof, and both roofs have the same shape. You have one summer to turn yours into a garden.`,
   `On your turn you take a flower bed from the market, pay for it with honey {honey}, and plant it on your roof. Beds have different shapes, so you turn them until they lie close together.`,
   `At the end of the summer you count points. <b>Bare squares cost points. Honey, wishes and treats bring some.</b> Whoever has more points wins.`,
   `Many games end with a total below 0. That’s normal: you only need more than your neighbour.`,
@@ -2983,7 +2985,7 @@ const SECTIONS = [
   +ex('again')+p(`<b>If you’re both on the same day,</b> the one who got there last goes next.`)+ex('same')],
 
 ['hives','Hives and harvest days',()=>p(
-  `Some beds have hives {hive}, the small houses with bees. <b>Every ${nth(RULE.week)} day is a harvest</b>: days ${list([1,2,3].map(n=>n*RULE.week))} and so on, up to the last day. When you reach that day or go past it, each hive on your roof brings 1 honey.`,
+  `Some beds have hives {hive}, the small houses with bees. <b>Every ${nth(RULE.week)} day is a harvest</b>: days ${[1,2,3].map(n=>n*RULE.week).join(', ')} and so on. The last day is one too. When you reach a harvest day or go past it, each hive on your roof brings 1 honey.`,
   `A new bed’s hives already count on the way, at the harvests its own days take you past.`)+ex('hives')
   +p(`The earlier you plant a hive, the more it brings. In a summer of ${LAST} days, one hive brings:`)
   +table(['Planted on','Harvests left','Honey','Points'],[0,2,4,6].map(n=>n*RULE.week).map(d=>{ const h=E.harvests(G0,d,LAST); return ['Day '+d,h,h,h/RULE.point]; }))],
@@ -2995,7 +2997,7 @@ const SECTIONS = [
 ['visitors','Visitors and flower pots',()=>p(
   `On some days a visitor waits on the calendar with a present. <b>The first of you to reach that day, or go past it, gets it.</b> The other one gets nothing.`)
   +table(['Present','What it does'],[['{pot} Flower pot','Covers 1 bare square'],['{honey} Jar',`${RULE.jar} honey`],['{treat} Treat','One more treat for the cat']])
-  +p(`In a long summer there are ${visits(G0)}: ${pl(visits(G0,'pot'),'flower pot')}, ${pl(visits(G0,'jar'),'jar')} and ${pl(visits(G0,'treat'),'treat')}. On ${SMALL.name} there are ${visits(G1)}: ${pl(visits(G1,'pot'),'flower pot')} and ${pl(visits(G1,'jar'),'jar')}. The days are always the same, but each game has the presents in a different order.`)
+  +p(`In a summer of ${LAST} days there are ${visits(G0)}: ${pl(visits(G0,'pot'),'flower pot')}, ${pl(visits(G0,'jar'),'jar')} and ${pl(visits(G0,'treat'),'treat')}. On ${SMALL.name} there are ${visits(G1)}: ${pl(visits(G1,'pot'),'flower pot')} and ${pl(visits(G1,'jar'),'jar')}. The days are always the same, but each game has the presents in a different order.`)
   +ex('jar')+p(`<b>A flower pot is planted right away,</b> on any bare square you like. No bed is that small, so use it for a hole that nothing else can fill. If your roof has no bare square left, you don’t need it and it’s lost.`)],
 
 ['treats','Treats',()=>p(
@@ -3021,12 +3023,12 @@ const SECTIONS = [
   `<b>Don’t leave holes of 1 square.</b> Only a flower pot fits there, and there are only ${visits(G0,'pot')} in the whole summer for both of you.`,
   `<b>Look at the days as well as the honey.</b> With a bed of few days you may stay behind, and then you go again.`,
   `<b>See what you leave for your neighbour.</b> The cat sits down where your bed was, and the ${NEAR} beds after it are theirs to choose from.`,
-  `<b>Rest when you can’t pay for a bed you want,</b> above all if a harvest is on the way.`,
+  `<b>Rest when you can’t pay for a bed you want,</b> especially if a harvest is on the way.`,
   `<b>Read the wishes before you plant your first bed.</b> ${P1} points are as much as ${P1*RULE.point} honey.`,
-  `<b>Near the end, cover squares.</b> 1 more square planted is worth as much as ${RULE.bare*RULE.point} honey, and closing a whole patch saves ${RULE.patch} points on top.`)],
+  `<b>Near the end, cover squares.</b> 1 more square planted is worth as much as ${RULE.bare*RULE.point} honey, and filling a whole patch saves ${RULE.patch} points more.`)],
 
 ['roofs',`The ${ROOFS.length===8?'eight':ROOFS.length} roofs`,()=>p(`You both get the same roof. Change it on the first screen, where you can also see its shape.`)
-  +table(['Roof','Squares','Days','What stands on it'],ROOFS.map(r=>{ const G=geo(r.id); return [`<b>${r.name}</b><br>${LOOKS[r.id]}`,G.cells.length,G.days,cap(stands(G))]; }))
+  +table(['Roof','Squares','Days','In the way'],ROOFS.map(r=>{ const G=geo(r.id); return [`<b>${r.name}</b><br>${LOOKS[r.id]}`,G.cells.length,G.days,cap(stands(G))]; }))
   +p(`On ${SMALL.name} there are fewer beds, none of them with ${BIGGEST} squares, and the wishes ask for less.`)],
 
 ['hands','Moving and turning a bed',()=>p(
@@ -3037,16 +3039,16 @@ const SECTIONS = [
   `<b>Put it back:</b> tap it again in the market.`)
   +p(`Green squares mean it fits, red ones mean it doesn’t. Above the buttons you see your honey, day and bare squares before and after, and who goes next. While it’s your neighbour’s turn, you can already try beds for your own.`,
   `To rest, press <b>Rest</b>, and once more to agree. For a flower pot, tap a bare square and press <b>Put the pot here</b>. To see your neighbour’s roof, tap it.`)
-  +h4('With a keyboard')+table(['Key','What it does'],[['1 to 6','Choose a bed'],['Arrows','Move it'],['R','Turn it'],['F','Flip it'],['Enter','Plant it'],['Esc','Put it back'],['U or Z','Undo']])],
+  +h4('With a keyboard')+table(['Key','What it does'],[['1 to 6','Choose a bed'],['Arrows','Move it'],['R','Turn it'],['F','Flip it'],['Enter','Plant it, or rest'],['Esc','Put it back'],['U or Z','Undo']])+p(`With a mouse, the wheel turns the bed and the right button flips it.`)],
 
 ['undo','Undo',()=>p(
   `<b>Undo</b> takes back your last move, until your neighbour has made one. Against the computer it goes back to before your own last move, so you can try something else.`,
-  `On one device, every press takes back one more move. When an online game is over, nothing can be taken back any more.`)],
+  `On one device, every press takes back one more move. When a game on two devices is over, nothing can be taken back any more.`)],
 
 ['help','Suggestions and explanations',()=>p(
   `<b>What can I do?</b> gives you a few good ideas for this turn, each with its reason. Tap one to see it on your roof. A small lamp also marks a good bed in the market. Suggestions only show you things: you always make the move yourself.`,
   `<b>Explain everything</b> tells you what each bed, day, wish and square means for you, right where you tap. It’s on when you start.`,
-  `Both can be turned off in <b>Settings</b>. The four lessons on the first screen show you the game one step at a time.`)],
+  `In <b>Settings</b> you can turn off the lamp and the explanations. The four lessons on the first screen show you the game one step at a time.`)],
 
 ['ways','Ways to play',()=>ul(
   `<b>Against the computer.</b> It has three levels: Beginner, Gardener and Old master.`,
@@ -3054,14 +3056,14 @@ const SECTIONS = [
   `<b>Online.</b> Each on your own device, as far apart as you like. One of you taps <b>Host online</b> and gets a code of 5 letters and numbers. The other taps <b>Join online</b> and types it in.`,
   `<b>Nearby, in the app.</b> Devices in the same room connect to each other directly. You don’t need internet. Tap <b>Host nearby</b> on one and <b>Join nearby</b> on the other.`,
   `<b>By sound, on the website.</b> Two devices in the same room pass the moves as short chirps. Keep them close together.`,
-  `<b>With a third device as the table.</b> Put it between you and tap <b>Be the table</b>. It shows both roofs and the market, and you can plant from there too.`)
-  +p(`You can change your mind in the middle of a game. The menu has <b>Play on two devices</b> for a game on one device, and <b>Switch to one device</b> for a game on two.`)],
+  `<b>With a third device as the table.</b> Put it between you, tap <b>Be the table</b> and type in the game’s code. It shows both roofs and the market, and you can plant from there too.`)
+  +p(`You can also switch during a game. The menu has <b>Play on two devices</b> for a game on one device, and <b>Switch to one device</b> for a game on two.`)],
 
 ['alerts','Turn alerts',()=>p(
   `In a game on two devices, you can get a message when it’s your turn. Turn on <b>Turn alerts</b> in <b>Settings</b>. In the app it comes as a notification. On the website it comes through ntfy, a free app: Settings shows you what to subscribe to there.`)],
 
 ['saved','Your games',()=>p(
-  `Every game is saved by itself after each move. Close Honeyroof whenever you like. <b>Carry on</b> on the first screen opens the last one, and further down, <b>Your games</b> lists them all.`,
+  `Every game is saved by itself after each move. Close Honeyroof whenever you like. On the first screen, <b>Carry on</b> opens the last game you haven’t finished, and <b>Your games</b> further down lists them all.`,
   `<b>What happened</b> in the menu shows every move so far.`)],
 ];
 const toc = SECTIONS.map(([id,title])=>[id,title]);
@@ -3072,7 +3074,8 @@ function nowSection(id,wishes){ const r=ROOFS.find(r=>r.id===id); if(!r) return 
   return `<section id="g-now" class="now"><h3>${r.name}</h3>`+p(`${open?'The roof of this game':'The roof you’ve chosen'}: ${G.cells.length} squares, ${G.days} days and ${harvests(G.days)} harvests. ${G.solid.length?`On it: ${stands(G)}. Nothing can be planted there.`:'Nothing stands in the way.'}`,
     `Visitors come on days ${list(S.gifts.map(g=>g.day))}.`)
     +(l.length?p(`<b>The wishes of this game</b>, ${P1} points for the first of you and ${P2} for the other:`)+ul(...l.map(k=>`<b>${WISH[k].name}.</b> `+WHAT[k](goal(k,G),thing(G)).join(' '))):open?p('This game has no wishes.'):'')+'</section>'; }
-function html({roof,wishes,ctx}={}){ return nowSection(roof,wishes)+SECTIONS.map(([id,title,body])=>`<section id="g-${id}"><h3>${title}</h3>${body()}</section>`).join(''); }
+// ctx isn’t needed: the guide speaks to one reader, and calls the other one the neighbour
+function html({roof,wishes}={}){ return nowSection(roof,wishes)+SECTIONS.map(([id,title,body])=>`<section id="g-${id}"><h3>${title}</h3>${body()}</section>`).join(''); }
 return {toc,html,examples};
 })();
 
@@ -3089,7 +3092,7 @@ const at = t => { const a=act(t); return a.t==='pot'?{c:a.c}:{o:a.o,c:a.c}; }, a
 // what the checks need
 const me = S => S.P.A, they = S => S.P.B, b_ = (S,i) => BEDS[E.stall(S,i)], left = S => E.harvests(S,me(S).day,E.days(S)), mine = S => S.cur==='A';
 const alone = S => E.patches(S,'A').filter(l=>l.length===1), rows = (S,w) => WISH.rows.now(S.P[w||'A'],E.geo(S.roof)), then = (S,t) => E.apply(S,act(t)), flower = (S,i,f) => E.FLOWERS[b_(S,i).f]===f;
-const score = (S,w) => E.score(S,w||'A'), gapOf = (S,n) => E.patches(S,'A').some(l=>l.length===n);
+const score = (S,w) => E.score(S,w||'A'), nearest = S => [0,1,2,3,4,5].find(i=>E.spots(S,'A',E.stall(S,i)).some(p=>E.apply(S,{t:'bed',i,o:p.o,c:p.c},true).fx.some(f=>f.k==='wish'&&f.q==='rows')));
 
 return [
 {id:'bed', title:'Your first bed', sub:'Take, turn, plant, and whose turn it is', seat:'A', roof:'h', x:1, gid:'first-bed-1787', start:[], steps:[
@@ -3116,14 +3119,14 @@ return [
 {id:'wish', title:'Holes, treats and wishes', sub:'Flower pots, the cat, and extra points', seat:'A', roof:'c', x:0, gid:'wish-41', start:acts('b0004 b400t r b150n b5201 p0v r b3116 b011a r b011c b2002 p06 b210j b111n b250r b121s b101f b210o r r r b010p b001u p19 b210e b210w b240a b400e r'), steps:[
   {say:'It’s late in the summer, and 1 bare square is all on its own between your beds. No bed is that small: only a flower pot fits there.', at:'roof', want:null, reply:[], now:S=>[alone(S).length,mine(S)&&BEDS.every(b=>b.size>1)]},
   {say:'On day 45 a visitor waits with a flower pot. The first to come that far gets it, and you’re only 3 days away.', at:'cal', want:null, reply:[], now:S=>{ const g=S.gifts.find(g=>!g.by&&g.day>me(S).day); return [g.day,g.day-me(S).day,g.k==='pot']; }},
-  {say:'The lavender bed takes exactly 3 days, and it fits in the gap of 3 squares at the edge of your roof.', at:'bed0', want:act('b000i'), place:at('b000i'), reply:[], now:S=>[b_(S,0).days,b_(S,0).size,gapOf(S,3)&&flower(S,0,'lavender')&&then(S,'b000i').pots===1]},
+  {say:'The lavender bed takes exactly 3 days, and its 3 squares fit in the gap at the left edge of your roof.', at:'bed0', want:act('b000i'), place:at('b000i'), reply:[], now:S=>{ const l=E.cellsAt(E.stall(S,0),0,act('b000i').c); return [b_(S,0).days,b_(S,0).size,E.patches(S,'A').some(q=>l.every(c=>q.includes(c)))&&l[0]%E.W===0&&flower(S,0,'lavender')&&then(S,'b000i').pots===1]; }},
   {say:'You met the visitor first. Put the pot in the hole: that saves 1 point for the square and 2 for the patch it was.', at:'roof', want:act('p0m'), place:at('p0m'), reply:acts('r'), now:S=>[RULE.bare,RULE.patch,S.pots===1&&alone(S).length===1&&alone(S)[0][0]===22]},
   {say:'Look at the wish “Long rows”. It wants 6 whole rows planted, and with the pot you have 5.', at:'wishes', want:null, reply:[], now:S=>[rows(S)[1],rows(S)[0],S.wishes.some(q=>q.k==='rows'&&!q.by.length)&&mine(S)]},
-  {say:'The marigold bed fits the gap in your next row, but it’s the 6th bed from the cat. The cat only goes that far for a treat, and you have 1 left.', at:'bed5', want:act('b521w'), place:at('b521w'), reply:[], now:S=>[6,me(S).treats,E.needsTreat(5)&&flower(S,5,'marigold')&&![0,1,2].some(i=>b_(S,i).size===3)]},
+  {say:'The marigold bed fits the gap in your next row, but it’s the 6th bed from the cat. The cat only goes that far for a treat, and you have 1 left.', at:'bed5', want:act('b521w'), place:at('b521w'), reply:[], now:S=>[nearest(S)+1,me(S).treats,E.needsTreat(nearest(S))&&flower(S,nearest(S),'marigold')]},
   {say:'You’re the first to grant this wish, so you get 5 points. Your neighbour can still get 2 for it.', at:'wishes', want:null, reply:[], now:S=>[me(S).got.find(g=>g.k==='rows').n,RULE.wish[1],S.wishes.find(q=>q.k==='rows').by.join()==='A']},
   {say:'That was your last treat. A treat you keep to the end is 1 point, so use one only when the bed is worth more than that.', at:'treats', want:null, reply:[], now:S=>[RULE.treat,me(S).treats===0]},
 ]},
-{id:'end', title:'The last days', sub:'What still pays off, and the points', seat:'A', roof:'h', x:0, gid:'last-days-507', start:acts('b130k b4000 r b210r p03 b2000 r r r b2004 p13 b001i b121d r b2309 r r b050c p0v b2402 r b0115 b210a'), steps:[
+{id:'end', title:'The last days', sub:'What is still worth doing, and the points', seat:'A', roof:'h', x:0, gid:'last-days-507', start:acts('b130k b4000 r b210r p03 b2000 r r r b2004 p13 b001i b121d r b2309 r r b050c p0v b2402 r b0115 b210a'), steps:[
   {say:'You’re both on day 25, and day 30 is the last one. A bed planted now has little time to bring honey, but it still covers bare squares.', at:'cal', want:null, reply:[], now:S=>[me(S).day,E.days(S),they(S).day===me(S).day&&mine(S)]},
   {say:'The small poppy bed fits in the narrow part of your gap. It fills 2 rows at once, and then you have all 4 rows for the wish “Long rows”.', at:'bed0', want:act('b010j'), place:at('b010j'), reply:acts('b2210'), now:S=>{ const X=then(S,'b010j'); return [rows(X)[0]-rows(S)[0],rows(X)[0],flower(S,0,'poppy')&&rows(X)[0]===rows(X)[1]&&X.fx.some(f=>f.k==='wish'&&f.q==='rows')]; }},
   {say:'That was 5 points for the wish. You also reached day 27, where a visitor gave you a jar with 4 honey.', at:'wishes', want:null, reply:[], now:S=>{ const g=S.gifts.find(g=>g.k==='jar'); return [me(S).got.find(g=>g.k==='rows').n,g.day,RULE.jar,g.by==='A'&&g.day<=me(S).day]; }},

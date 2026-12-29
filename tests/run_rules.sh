@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.." || exit 1
 JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc
 HEAD="var crypto=typeof crypto==='undefined'?{getRandomValues(a){ for(let i=0;i<a.length;i++) a[i]=(this.x=((this.x||7)*48271)%2147483647)%256; return a; }}:crypto;"
 # the size of each test; FROZEN: what the first game of the test must look like (rules_test prints the new line when it changes)
-HEAD="$HEAD const GAMES=320, PAIRS=8, FROZEN=['B','24,20,30,11,4,3,10,28','15pot,21pot,27treat,33jar,39pot,45pot','chimney,mixed',111440276];"
+HEAD="$HEAD const GAMES=320, PAIRS=8, TABLES=24, FROZEN=['B','24,20,30,11,4,3,10,28','15pot,21pot,27treat,33jar,39pot,45pot','chimney,mixed',111440276];"
 bad=(); t0=$SECONDS; all=("$@"); [ ${#all[@]} = 0 ] && all=(rules proto coach ai)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 for n in "${all[@]}"; do

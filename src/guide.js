@@ -29,7 +29,7 @@ const EX = {
     now:(a,b)=>[a.P.A.day,a.P.A.honey,bed(a,1).size,bed(a,1).cost,bed(a,1).days,b.P.A.honey,b.P.A.day,FLOWERS[bed(a,1).f]==='lavender'&&a.cur==='A']},
   cat:{game:YARD, acts:acts('b1000'),
     say:'You take the 2nd bed after the cat. The cat sits down in its place, so your neighbour can choose from the 3rd, the 4th and the 5th.',
-    now:(a,b)=>[2,...[0,1,2].map(i=>[0,1,2,3,4,5].findIndex(j=>E.stall(a,j)===E.stall(b,i))+1),b.cur==='B']},
+    now:(a,b)=>[b.fx.find(f=>f.k==='bed').i+1,...[0,1,2].map(i=>[0,1,2,3,4,5].findIndex(j=>E.stall(a,j)===E.stall(b,i))+1),b.cur==='B']},
   again:{game:SHED, acts:acts('b1100 b1000 b070r'), from:2,
     say:'You’re on day 3 and your neighbour is on day 7. You plant a bed that takes 2 days and go to day 5. You’re still behind, so you go again.',
     now:(a,b)=>[a.P.A.day,a.P.B.day,bed(a,0).days,b.P.A.day,b.cur==='A']},
@@ -47,7 +47,7 @@ const EX = {
     now:(a,b)=>{ const g=b.fx.find(f=>f.k==='gift'); return [g.d,a.P.A.day,a.P.B.day,bed(a,1).days,RULE.jar,g.g==='jar'&&b.P.A.honey===a.P.A.honey-bed(a,1).cost+RULE.jar]; }},
   treat:{game:YARD, acts:acts('b4000'),
     say:'You want the small poppy bed, but it’s the 5th after the cat. You give the cat 1 of your 2 treats, pay the 2 honey the bed costs, and plant it.',
-    now:(a,b)=>[5,a.P.A.treats-b.P.A.treats,a.P.A.treats,bed(a,4).cost,FLOWERS[bed(a,4).f]==='poppy'&&bed(a,4).size===2&&a.P.A.honey-b.P.A.honey===bed(a,4).cost]},
+    now:(a,b)=>[b.fx.find(f=>f.k==='bed').i+1,a.P.A.treats-b.P.A.treats,a.P.A.treats,bed(a,4).cost,FLOWERS[bed(a,4).f]==='poppy'&&bed(a,4).size===2&&a.P.A.honey-b.P.A.honey===bed(a,4).cost]},
   // a whole game, to its end: every point of both
   score:{game:{gid:'last-days-341',roof:'h',x:0}, acts:acts('b030k b000j r b201i b0101 r r p0s r r b2104 p0m b100u r r b000c b001a b101i r b521d r b0000 r b170i p1n b2401 r b130i b0611'),
     rows:[['Honey','14: +7','4: +2'],['Wishes','5 and 2: +7','5: +5'],['Treats left','1: +1','2: +2'],['Bare squares','6: −6','5: −5'],['Patches','3: −6','1: −2'],['Together','<b>3</b>','<b>2</b>']],
@@ -154,9 +154,9 @@ const SECTIONS = [
   `<b>Don’t leave holes of 1 square.</b> Only a flower pot fits there, and there are only ${visits(G0,'pot')} in the whole summer for both of you.`,
   `<b>Look at the days as well as the honey.</b> With a bed of few days you may stay behind, and then you go again.`,
   `<b>See what you leave for your neighbour.</b> The cat sits down where your bed was, and the ${NEAR} beds after it are theirs to choose from.`,
-  `<b>Rest when you can’t pay for a bed you want,</b> above all if a harvest is on the way.`,
+  `<b>Rest when you can’t pay for a bed you want,</b> especially if a harvest is on the way.`,
   `<b>Read the wishes before you plant your first bed.</b> ${P1} points are as much as ${P1*RULE.point} honey.`,
-  `<b>Near the end, cover squares.</b> 1 more square planted is worth as much as ${RULE.bare*RULE.point} honey, and closing a whole patch saves ${RULE.patch} points on top.`)],
+  `<b>Near the end, cover squares.</b> 1 more square planted is worth as much as ${RULE.bare*RULE.point} honey, and filling a whole patch saves ${RULE.patch} points more.`)],
 
 ['roofs',`The ${ROOFS.length===8?'eight':ROOFS.length} roofs`,()=>p(`You both get the same roof. Change it on the first screen, where you can also see its shape.`)
   +table(['Roof','Squares','Days','In the way'],ROOFS.map(r=>{ const G=geo(r.id); return [`<b>${r.name}</b><br>${LOOKS[r.id]}`,G.cells.length,G.days,cap(stands(G))]; }))
@@ -188,7 +188,7 @@ const SECTIONS = [
   `<b>Nearby, in the app.</b> Devices in the same room connect to each other directly. You don’t need internet. Tap <b>Host nearby</b> on one and <b>Join nearby</b> on the other.`,
   `<b>By sound, on the website.</b> Two devices in the same room pass the moves as short chirps. Keep them close together.`,
   `<b>With a third device as the table.</b> Put it between you, tap <b>Be the table</b> and type in the game’s code. It shows both roofs and the market, and you can plant from there too.`)
-  +p(`You can change your mind in the middle of a game. The menu has <b>Play on two devices</b> for a game on one device, and <b>Switch to one device</b> for a game on two.`)],
+  +p(`You can also switch during a game. The menu has <b>Play on two devices</b> for a game on one device, and <b>Switch to one device</b> for a game on two.`)],
 
 ['alerts','Turn alerts',()=>p(
   `In a game on two devices, you can get a message when it’s your turn. Turn on <b>Turn alerts</b> in <b>Settings</b>. In the app it comes as a notification. On the website it comes through ntfy, a free app: Settings shows you what to subscribe to there.`)],

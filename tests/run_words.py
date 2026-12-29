@@ -51,9 +51,9 @@ def run(files, head='', tail=''):
     print((p.stdout + p.stderr).rstrip()); return p
 
 a = sys.argv[1:]
-if a[:1] == ['find'] and a[1:2] and a[1] in '1234':
+if a[:1] == ['find'] and a[1:2] and a[1] in ('1', '2', '3', '4'):
     n, secs = (int(a[i]) if len(a) > i else d for i, d in ((2, 3), (3, 45)))
     sys.exit(run(['src/engine.js', 'src/ai.js'], f'const WHICH={a[1]}, MANY={n}, SECS={secs};\n', FIND).returncode)
 if a and a not in (['deep'], ['guide'], ['lessons']): sys.exit(__doc__)
-p = run(['src/engine.js', 'src/ai.js', 'src/guide.js', 'src/lessons.js', 'src/deep.js', 'tests/words_test.js'], f'const ONLY={(a or [""])[0]!r};\n')
+p = run(['src/engine.js', 'src/ai.js', 'src/proto.js', 'src/guide.js', 'src/lessons.js', 'src/deep.js', 'tests/words_test.js'], f'const ONLY={(a or [""])[0]!r};\n')
 sys.exit(1 if p.returncode or 'FAIL' in p.stdout or 'all passed' not in p.stdout else 0)
