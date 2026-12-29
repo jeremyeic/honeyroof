@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Honeyroof sounds</title>
+<style>
+body{margin:0;padding:20px;background:#fffaf0;color:#22372f;font:16px/1.4 system-ui,sans-serif}h1{font-size:21px;margin:0 0 4px}h2{font-size:15px;margin:22px 0 8px;color:#12807f}p{margin:0;color:#5d6f66}
+.r{display:flex;flex-wrap:wrap;gap:8px}button{min-height:44px;padding:0 14px;border:1px solid #d8c9a4;border-radius:12px;background:#fff;color:inherit;font:inherit;cursor:pointer}button.on{background:#f0a818;border-color:#f0a818}
+label{display:inline-flex;align-items:center;gap:8px;min-height:44px}#st{font:13px/1.5 ui-monospace,monospace;color:#5d6f66;margin-top:18px;white-space:pre-wrap;overflow-wrap:anywhere}#notes{font:13px/1.5 ui-monospace,monospace;white-space:pre;overflow-x:auto;background:#f4ebd6;border-radius:10px;padding:10px;margin-top:8px}
+</style></head><body>
+<h1>Honeyroof sounds</h1><p>The first tap starts the audio. Try them on a phone's own speaker as well as headphones.</p>
+<h2>Effects</h2><div class="r" id="fx"></div>
+<div class="r" style="margin-top:8px"><label>How many (n) <input id="n" type="range" min="0" max="10" value="0"><span id="nv">left out</span></label><label>Whose roof <select id="w"><option value="">nobody's</option><option>A</option><option>B</option></select></label></div>
+<h2>Music</h2><div class="r" id="mu"></div>
+<h2>Switches</h2><div class="r" id="sw"></div>
+<h2>In a row</h2><div class="r"><button id="turn1">A whole turn</button><button id="drag">Dragging a bed about</button><button id="pile">Everything at once</button></div>
+<div id="st"></div><h2>The notes</h2><div class="r"><select id="nm"></select></div><div id="notes"></div>
+<script src="../src/sfx.js"></script>
+<script>
+'use strict';
+const $ = i => document.getElementById(i), sleep = t => new Promise(r => setTimeout(r, t)), btn = (at, id, text, fn) => { const b = document.createElement('button'); b.id = id; b.textContent = text; b.onclick = () => fn(b); $(at).append(b); return b; };
+SFX.init();
+const opt = () => ({n: +$('n').value || undefined, w: $('w').value || undefined});
+$('n').oninput = () => $('nv').textContent = +$('n').value || 'left out';
+for (const n of SFX.names) btn('fx', 'fx-' + n, n, () => SFX.play(n, opt()));
+for (const m of [...SFX.moods, null]) btn('mu', 'mu-' + m, m || 'no music', b => { SFX.music(m); for (const x of $('mu').children) x.classList.toggle('on', x === b && !!m); });
+for (const [k, t, v] of [['on', 'Effects', true], ['musicOn', 'Music', true], ['hold', 'Hold (microphone)', false], ['pause', 'Pause (page hidden)', false]]){ let x = v; const b = btn('sw', 'sw-' + k, t, () => { x = !x; SFX[k](x); b.classList.toggle('on', x); }); b.classList.toggle('on', x); }
+$('turn1').onclick = async () => { for (const [n, w, o] of [['turn', 1400], ['tap', 400], ['lift', 500], ...Array(9).fill(['step', 80]), ['fit', 700], ['turnbed', 300], ['step', 80], ['step', 80], ['fit', 700], ['flip', 400], ['fit', 700], ['plant', 1500, {n: 5, w: 'A'}], ['walk', 900], ['harvest', 1500, {n: 5, w: 'A'}], ['wish', 1500], ['treat', 900]]){ SFX.play(n, o); await sleep(w); } };
+$('drag').onclick = async () => { for (let i = 0; i < 60; i++){ SFX.play('step'); if (i % 9 === 8) SFX.play('fit'); await sleep(67); } };
+$('pile').onclick = () => { for (const n of SFX.names) SFX.play(n); };
+setInterval(() => { $('st').textContent = JSON.stringify(SFX.stats()); }, 250);
+
+// ---- the notes, as names ----
+const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'], nn = m => typeof m === 'number' ? NAMES[m % 12] + (Math.floor(m / 12) - 1) : m;
+function sheet(mood, bars, seed){ return SFX.score(mood, bars, seed).map(x => { const by = (f, d) => x.ev.filter(f).map(e => (Math.round(e.t * 100) / 100) + ':' + nn(e.m) + (d ? '/' + Math.round(e.d / SFX.beat * 10) / 10 : '')).join(' ');
+  return `${String(x.n + 1).padStart(3)} ${x.s}${x.b + 1} ${x.ch.join(',').padEnd(9)} tune ${[...new Set(x.ev.filter(e => e.lead && !e.dbl).map(e => e.i))].join() || '-'} ${by(e => e.lead && !e.dbl, 1)}${x.ev.some(e => e.dbl) ? '  with ' + by(e => e.dbl) : ''}${x.ev.some(e => e.ans) ? '  answer ' + by(e => e.ans) : ''}\n${' '.repeat(18)}bass ${by(e => e.i === 'bas')}  chords ${by(e => e.i === 'acc')}${x.ev.some(e => e.i === 'pad') ? '  pad ' + by(e => e.i === 'pad') : ''}${x.ev.some(e => e.i === 'nat') ? '  street ' + by(e => e.i === 'nat') : ''}`; }).join('\n'); }
+for (const m of SFX.moods) $('nm').append(new Option(m, m)); $('nm').onchange = () => $('notes').textContent = sheet($('nm').value, 32, 1); $('nm').onchange();
+
+// ---- measuring, for sfx_check.py ----
+const RATE = 44100, dB = x => 20 * Math.log10(Math.max(x, 1e-7));
+function biq(a, [b0, b1, b2, a1, a2]){ const o = new Float32Array(a.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < a.length; i++){ const y = b0 * a[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = a[i]; y2 = y1; y1 = y; o[i] = y; } return o; }
+const HP = (f, q) => { const w = 2 * Math.PI * f / RATE, c = Math.cos(w), s = Math.sin(w) / (2 * q), n = 1 + s; return [(1 + c) / 2 / n, -(1 + c) / n, (1 + c) / 2 / n, -2 * c / n, (1 - s) / n]; };
+const SHELF = (() => { const f = 1681.97, G = 3.99984, Q = .70718, K = Math.tan(Math.PI * f / RATE), Vh = Math.pow(10, G / 20), Vb = Math.pow(Vh, .49967), n = 1 + K / Q + K * K; return [(Vh + Vb * K / Q + K * K) / n, 2 * (K * K - Vh) / n, (Vh - Vb * K / Q + K * K) / n, 2 * (K * K - 1) / n, (1 - K / Q + K * K) / n]; })();
+const kweight = a => biq(biq(a, SHELF), HP(38.1, .5)), phone = a => biq(a, HP(300, .707));      // the ear, and a phone's small speaker
+const rms = (a, i = 0, j = a.length) => { let e = 0; for (let k = i; k < j; k++) e += a[k] * a[k]; return Math.sqrt(e / Math.max(1, j - i)); };
+function loudest(a, s){ const w = Math.floor(s * RATE), e = new Float64Array(a.length + 1); let b = 0; for (let i = 0; i < a.length; i++) e[i + 1] = e[i] + a[i] * a[i]; for (let i = 0; i + w <= a.length; i += 200) b = Math.max(b, e[i + w] - e[i]); return Math.sqrt(b / w); }
+function lufs(L, R, i = 0, j = L.length){ const a = kweight(L.slice(i, j)), b = kweight(R.slice(i, j)), w = Math.floor(.4 * RATE), z = []; for (let k = 0; k + w <= a.length; k += w >> 2) z.push(rms(a, k, k + w) ** 2 + rms(b, k, k + w) ** 2); const L1 = x => -.691 + 10 * Math.log10(Math.max(x, 1e-12)), mean = q => q.reduce((s, x) => s + x, 0) / Math.max(1, q.length); const g = z.filter(x => L1(x) > -70), t = L1(mean(g)) - 10; return L1(mean(g.filter(x => L1(x) > t))); }
+function spikes(a){ let n = 0; for (let i = 3; i < a.length - 3; i++){ const d = Math.abs(a[i] - (a[i - 1] + a[i + 1]) / 2); if (d > .008 && d > 18 * (Math.abs(a[i - 1] - a[i - 2]) + Math.abs(a[i + 1] - a[i + 2]) + Math.abs(a[i - 2] - a[i - 3]) + 1e-4)) n++; } return n; }      // one sample out of line with the smooth run on both sides: a click
+function fft(re, im){ const n = re.length; for (let i = 1, j = 0; i < n; i++){ let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j){ let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (let len = 2; len <= n; len <<= 1){ const a = -2 * Math.PI / len, h = len >> 1; for (let k = 0; k < h; k++){ const c = Math.cos(a * k), s = Math.sin(a * k); for (let i = k; i < n; i += len){ const q = i + h, xr = re[q] * c - im[q] * s, xi = re[q] * s + im[q] * c; re[q] = re[i] - xr; im[q] = im[i] - xi; re[i] += xr; im[i] += xi; } } } }
+function frames(a, n, hop, rate, each){ const w = new Float32Array(n).map((_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / n)); for (let p = 0, f = 0; p + n <= a.length; p += hop, f++){ const re = new Float64Array(n), im = new Float64Array(n); for (let i = 0; i < n; i++) re[i] = a[p + i] * w[i]; fft(re, im); each(f, re, im); } }
+function bands(a){ const n = 4096, e = new Float64Array(n / 2), edges = [0, 80, 150, 300, 600, 1200, 2400, 4000, 6000, 22050]; frames(a, n, 2048, RATE, (_, re, im) => { for (let k = 1; k < n / 2; k++) e[k] += re[k] ** 2 + im[k] ** 2; }); let all = 0; for (const x of e) all += x; return edges.slice(1).map((hi, i) => { let s = 0; for (let k = 1; k < n / 2; k++){ const f = k * RATE / n; if (f >= edges[i] && f < hi) s += e[k]; } return Math.round(1000 * s / Math.max(all, 1e-12)) / 10; }); }
+let LAST = null;
+async function measure(what, sec, o){ const x = LAST = await SFX.render(what, sec, o), a = x.a, ph = kweight(phone(a)); let last = 0, first = -1, dc = 0; for (let i = 0; i < a.length; i++){ dc += a[i]; if (Math.abs(a[i]) > 1e-3){ last = i; if (first < 0) first = i; } }
+  return {what, nan: a.some(v => v !== v), peak: x.peak, loud: dB(loudest(kweight(a), .125)), phone: dB(loudest(ph, .125)), lufs: a.length > .5 * RATE ? lufs(x.L, x.R) : -99, avg: dB(rms(ph)), len: last / RATE, first: first / RATE, s0: Math.abs(x.L[0]) + Math.abs(x.R[0]), s1: Math.abs(x.L[a.length - 1]) + Math.abs(x.R[a.length - 1]), end: dB(rms(a, a.length - 1000)), dc: dc / a.length, spikes: spikes(a), bands: bands(a), log: x.log}; }
+// the pitch of a bank note, by where its spectrum peaks, in cents off
+function cents(id){ const a = SFX.bank(id), m = +id.split('@')[1], n = 9600, i0 = 1200, at = f => { let c = 0, s = 0; for (let i = 0; i < n; i++){ const w = .5 - .5 * Math.cos(2 * Math.PI * i / n), x = a[i0 + i] * w, p = 2 * Math.PI * f * i / 24000; c += x * Math.cos(p); s += x * Math.sin(p); } return c * c + s * s; }; let best = [0, -1]; for (let c = -50; c <= 50; c++){ const v = at(440 * 2 ** ((m - 69 + c / 100) / 12)); if (v > best[1]) best = [c, v]; } return best[0]; }
+function wav(from, to){ const x = LAST, i0 = Math.floor((from || 0) * RATE), i1 = Math.min(x.L.length, Math.floor((to || 1e9) * RATE)), b = new Int16Array((i1 - i0) * 2); for (let i = i0; i < i1; i++){ b[(i - i0) * 2] = Math.max(-1, Math.min(1, x.L[i])) * 32767; b[(i - i0) * 2 + 1] = Math.max(-1, Math.min(1, x.R[i])) * 32767; } const u = new Uint8Array(b.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); }
+function picture(title, sec, top = 9000, wide = 900, high = 300, gain = 0){ const a = LAST.a, n = sec > 6 ? 4096 : 1024, N = Math.min(a.length, Math.floor(sec * RATE)), hop = Math.max(64, Math.floor((N - n) / wide)), c = document.createElement('canvas'); c.width = wide + 46; c.height = high + 22; const g = c.getContext('2d'); g.fillStyle = '#111'; g.fillRect(0, 0, c.width, c.height); const im = g.createImageData(wide, high), lo = 60;
+  frames(a.subarray(0, N), n, hop, RATE, (x, re, i2) => { if (x >= wide) return; for (let y = 0; y < high; y++){ const f = lo * Math.pow(top / lo, 1 - y / high), k = f * n / RATE, k0 = Math.floor(k), u = k - k0, mg = j => Math.hypot(re[j], i2[j]) / n * 4, v = Math.max(0, Math.min(1, (dB(mg(k0) * (1 - u) + mg(k0 + 1) * u) + 92 + gain) / 66)), p = (y * wide + x) * 4; im.data[p] = 255 * Math.min(1, v * 1.7); im.data[p + 1] = 255 * Math.max(0, v * 1.7 - .55); im.data[p + 2] = 255 * (v < .4 ? v * .9 : Math.max(0, v * 2 - 1.2)); im.data[p + 3] = 255; } });
+  g.putImageData(im, 46, 0); g.fillStyle = '#ddd'; g.font = '11px sans-serif'; for (const f of [100, 200, 400, 800, 1600, 3200, 6400]) if (f < top){ const y = high * (1 - Math.log(f / lo) / Math.log(top / lo)); g.fillText(f, 4, y + 4); g.fillStyle = '#ffffff33'; g.fillRect(46, y, wide, 1); g.fillStyle = '#ddd'; } g.fillText(title + '   ' + sec.toFixed(1) + ' s', 50, high + 16); return c.toDataURL('image/png').split(',')[1]; }
+</script></body></html>

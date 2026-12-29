@@ -22,8 +22,9 @@ let WD = NOVIEW, viewKind = '';
 
 // stack holds the states so far, S is the last one and always up to date. V is what the screen shows: it follows S as each move is played out.
 let games = LS.get('games',{})||{}, book = LS.get('book',{})||{};
+if(LISTONLY){ tellOngoing(); return; }
 let G=null, stack=null, S=null, V=null, applied=0, myName=LS.get('name','');
-const ui = {home:true,sheet:null,sel:null,toastQ:[],joining:null,invite:null,joinBox:false,nearBox:false,asTable:false,over:false,overSeen:null,quietUntil:0,quietCap:0,peek:null,note:null,cap:'',hint:null};
+const ui = {home:true,sheet:null,sel:null,toastQ:[],joining:null,invite:null,joinBox:false,nearBox:false,asTable:false,over:false,overSeen:null,quietUntil:0,quietCap:0,peek:null,info:null,tips:false,tip:null,cap:'',hint:null};
 const quiet = () => Date.now()<ui.quietUntil;
 
 // ---------- who is who ----------
@@ -45,7 +46,7 @@ const who = (w,cap) => isMe(w)?cap?'You':'you':nm(w);
 
 // ---------- the view ----------
 function model(st){ return {roof:st.roof,days:E.days(st),P:st.P,day:Math.min(st.P.A.day,st.P.B.day),cur:st.cur,over:st.over,weeds:Math.min(st.P.A.day,st.P.B.day)>E.days(st)*.7}; }
-const wide = () => innerWidth>=700&&innerWidth>innerHeight||innerWidth>=1000;
+const wide = () => innerWidth>=560&&innerWidth>innerHeight||innerWidth>=1000;
 const lookAt = () => ui.peek&&ui.peek.w?ui.peek.w:wide()||isTable()&&innerWidth>innerHeight?'both':ui.act||(ui.sel&&ui.sel.w)||mine(V);
 let lookK=''; function aimView(jump){ if(!V||ui.home) return; const k=lookAt(); if(k===lookK&&!jump) return; lookK=k; WD.look(k,jump||RM); }
 
@@ -66,10 +67,10 @@ async function pump(){
       if(f.k==='wish') hap('ok'); if(f.k==='over'){ ui.act=null; WD.look(wide()?'both':f.win,RM); snd(solo()||isNet()&&!isTable()&&!shared()?f.win===mine(S)?'win':'lose':'win'); }
       await Promise.race([WD.play(f,model(V)).catch(()=>{}),wait(TIME[f.k]||1500)]); if(cap) await wait(RM?420:260); }
   }
-  if(t!==tok) return; const wasAct=ui.act; playing=false; ui.cap=''; ui.act=null; WD.sync(model(V)); render(); aimView();
+  if(t!==tok) return; const wasAct=ui.act; playing=false; ui.cap=''; ui.act=null; calDay=null; keepSel(); WD.sync(model(V)); render(); aimView(); showGhost();
   if(!V.over&&wasAct&&!isMe(wasAct)&&!shared()&&!isTable()&&live()){ snd('turn'); hap('medium'); } after();
 }
-function jump(){ tok++; Q.length=0; playing=false; ui.cap=''; ui.act=null; S=V=P.top(stack); keepSel(); WD.rush(); WD.sync(model(V),{quiet:true}); saveStore(); render(); aimView(); after(); }
+function jump(){ tok++; Q.length=0; playing=false; ui.cap=''; ui.act=null; S=V=P.top(stack); calDay=null; keepSel(); WD.rush(); WD.sync(model(V),{quiet:true}); saveStore(); render(); aimView(); showGhost(); after(); }
 function show(){ S=P.top(stack); Q.push(S); saveStore(); pump(); }
 let aiT=0;
 function after(){                                         // things that wait until everything has settled
@@ -83,9 +84,9 @@ function after(){                                         // things that wait un
 function slices(job,g,s,done){ const go=()=>{ if(G!==g||S!==s||ui.home) return; let fin; try{ fin=job.step(7); }catch(e){ console.warn(e); return; } if(fin) done(job); else aiT=setTimeout(go,0); }; aiT=setTimeout(go,0); }
 function aiTurn(){ const g=G, s=S, t0=performance.now(), least=(RM?500:850)*(prefs.fast?.5:1); slices(AI.start(s,g.ai.level),g,s,job=>{ aiT=setTimeout(()=>{ if(G===g&&S===s&&!ui.home) commit(P.encode(job.best)); },Math.max(0,least-(performance.now()-t0))); }); }
 // what the coach says about the position on the table, worked out once
-function thinkHint(){ if(!prefs.coach||typeof COACH==='undefined'||isTable()||!live()||ui.hint&&ui.hint.s===S) return; const g=G, s=S; ui.hint=null; slices(COACH.start(s),g,s,job=>{ ui.hint={s,list:job.list}; drawSay(); drawDeck(); }); }
+function thinkHint(asked){ if(!prefs.coach&&!asked&&!ui.tips||typeof COACH==='undefined'||isTable()||!live()||ui.hint&&ui.hint.s===S) return; const g=G, s=S; ui.hint=null; slices(COACH.start(s),g,s,job=>{ ui.hint={s,list:job.list}; drawSay(); drawDeck(); }); }
 
-function commit(code){ const was=S; stack=P.step(stack,code); G.moves.push(code); applied=G.moves.length; if(isNet()) G.mineAt=applied-1; ui.sel=null; ui.hint=null; ui.peek=null; WD.ghost(null); WD.mark([]); if(isNet()) sendMove(applied-1,P.top(stack)); show(); if(isNet()) turnAlert(was,S); }
+function commit(code){ const was=S; stack=P.step(stack,code); G.moves.push(code); applied=G.moves.length; if(isNet()) G.mineAt=applied-1; ui.sel=null; ui.hint=null; ui.peek=null; ui.info=null; ui.tips=false; ui.tip=null; WD.ghost(null); WD.mark([]); if(isNet()) sendMove(applied-1,P.top(stack)); show(); if(isNet()) turnAlert(was,S); }
 function act(a){
   if(!live()) return false; const no=E.why(S,a); if(no){ snd('no'); toast(no); return false; } if(G.lesson&&!lessonAllows(a)) return false;
   hap('light'); const b=S; commit(P.encode(a)); noteMove(b,a); return true; }
@@ -100,7 +101,7 @@ function undoCount(){                                     // how many moves the 
   if(G.ai){ const me=opp(G.ai.seat); for(let n=1;n<stack.length;n++) if(stack[stack.length-n].by===me) return n; return 'You haven’t done anything yet.'; }
   return shared()||isTable()||S.by===mine(S)?1:`${nm(S.by)} moved last, so yours stays.`; }
 const canUndo = () => typeof undoCount()==='number';
-function undo(){ const n=undoCount(); if(typeof n!=='number'){ snd('no'); toast(n); return; } if(G.booked){ unbook(); G.booked=false; } ui.over=false; ui.overSeen=null; ui.sel=null; ui.hint=null; ui.note=null; clearTimeout(aiT); WD.ghost(null); WD.mark([]);
+function undo(){ const n=undoCount(); if(typeof n!=='number'){ snd('no'); toast(n); return; } if(G.booked){ unbook(); G.booked=false; } ui.over=false; ui.overSeen=null; ui.sel=null; ui.hint=null; ui.info=null; ui.tips=false; ui.tip=null; clearTimeout(aiT); WD.ghost(null); WD.mark([]);
   for(let i=0;i<n;i++){ stack=P.step(stack,'u'); G.moves.push('u'); applied=G.moves.length; if(isNet()){ G.mineAt=applied-1; sendMove(applied-1,P.top(stack)); } } hap('light'); show(); }
 
 let toastT=0;

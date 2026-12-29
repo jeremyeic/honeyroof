@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><title>Honeyroof scene</title>
+<style>
+html,body{margin:0;height:100%;background:#cfe9f5;overflow:hidden;font:13px system-ui,sans-serif;color:#22372f}
+#world{position:fixed;inset:0;width:100%;height:100%;display:block}
+#bar,#market{position:fixed;box-sizing:border-box;background:#fffaf0ee;border-radius:18px;box-shadow:0 6px 24px #22372f33}
+#market{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;overflow:hidden;padding:6px}
+#panel{position:fixed;left:0;right:0;bottom:0;max-height:45%;overflow:auto;background:#fffaf0ee;padding:6px;display:none}
+#panel button{font:inherit;margin:2px;padding:6px 8px;border-radius:8px;border:0;background:#12807f;color:#fff}
+#labels span{position:fixed;transform:translate(-50%,-50%);font-size:9px;color:#000;background:#fff9;border-radius:4px;padding:0 2px}
+body.bare #bar,body.bare #market{display:none}
+body.tools #panel{display:block} body.tools #market{display:none}
+</style></head><body>
+<canvas id="world"></canvas><div id="labels"></div><div id="bar"></div><div id="market"></div><div id="panel"></div>
+<script type="module">
+// Address: ?gfx=auto|high|low  &still  &bare (no stand-ins for the bars)  &tools (buttons for everything)
+import * as T from '../src/vendor/three.module.min.js';
+self.THREE = {...T};
+const q = new URLSearchParams(location.search); for (const c of ['bare', 'tools']) if (q.has(c)) document.body.classList.add(c);
+const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
+await load('../src/engine.js'); await load('../src/world.js');
+const EN = (0, eval)('E'), WO = (0, eval)('WORLD'); self.W = WO; self.EN = EN;
+if (q.has('icon')) Object.assign(EN.BEDS[13], {f: 1, hives: 1});                                // the icon's own bed: an L of lavender with a hive in the corner
+
+// ---------- made-up games, played with real moves: a simple gardener that packs tightly ----------
+const model = S => { const p = w => ({...S.P[w]}); return {roof: S.roof, days: EN.geo(S.roof).days, P: {A: p('A'), B: p('B')}, day: Math.min(S.P.A.day, S.P.B.day), cur: S.cur, over: S.over, weeds: !!S.over}; };
+function snug(S, w, l){ const G = EN.geo(S.roof), g = S.P[w].grid, s = new Set(l); let n = 0; for (const c of l) for (const x of G.nb[c]) if (!s.has(x) && (!G.open[x] || g[x])) n++; for (const c of l) n += 4 - G.nb[c].length; return n; }
+function best(S){ let b = null, v = -1e9; for (const a of EN.legal(S)) { let s; if (a.t === 'rest') s = -2; else if (a.t === 'pot') s = snug(S, S.cur, [a.c]); else { const id = EN.stall(S, a.i), bed = EN.BEDS[id], l = EN.cellsAt(id, a.o, a.c); s = bed.size * 2.2 + bed.hives * 1.5 - bed.cost * .8 - bed.days * .35 + snug(S, S.cur, l) * .9 - (a.i > 2 ? 3 : 0); } if (s > v) { v = s; b = a; } } return b; }
+self.gameOf = (roof, gid = 'show') => { const l = [EN.newGame({gid, roof})]; while (!l[l.length - 1].over && l.length < 300) { const S = l[l.length - 1]; l.push(EN.apply(S, best(S))); } return l; };
+const games = {}; self.G = (roof, gid) => games[roof + gid] || (games[roof + gid] = gameOf(roof, gid));
+self.stateAt = (roof, part, gid) => { const l = G(roof, gid); return l[Math.round((l.length - 1) * part)]; };
+self.STATES = {start: ['a', 0], early: ['a', .22], mid: ['a', .5], late: ['a', .82], over: ['a', 1], ...Object.fromEntries('bcdefgh'.split('').map(r => ['roof-' + r, [r, .62]]))};
+self.modelOf = n => model(stateAt(...STATES[n])); self.modelFrom = model;
+
+// ---------- the free part of the window at each size, as the page will have it ----------
+self.FRAME = () => { const w = innerWidth, h = innerHeight; if (w > h * 1.2) return h < 500 ? {x: 0, y: 42, w: w * .62, h: h - 48, wide: true} : {x: 0, y: h * .09, w, h: h * .6, wide: true}; return {x: 0, y: Math.round(h * (h < 700 ? .16 : .17)), w, h: Math.round(h * .51)}; };
+const place = () => { const f = FRAME(), b = document.getElementById('bar'), m = document.getElementById('market'), w = innerWidth, h = innerHeight; const set = (e, x, y, a, c) => Object.assign(e.style, {left: x + 'px', top: y + 'px', width: a + 'px', height: c + 'px'}); set(b, 10, 10, (h < 500 ? w * .62 : w) - 20, Math.max(28, f.y - 18)); h < 500 ? set(m, w * .62 + 4, 10, w * .38 - 14, h - 20) : set(m, 10, f.y + f.h + 8, w - 20, h - f.y - f.h - 18); WO.frame(f); };
+self.THUMBS = (l = [0, 7, 13, 19, 25], size = 74) => { const m = document.getElementById('market'); m.textContent = ''; for (const id of l) m.append(WO.thumb(id, 0, size)); };
+self.moves = 0; WO.init(document.getElementById('world'), {gfx: q.get('gfx') || 'auto', still: q.has('still'), onMove: () => { moves++; if (self.LABELS) labels(); }});
+WO.onThumb = id => { (self.thumbed = self.thumbed || []).push(id); };
+place(); addEventListener('resize', () => { WO.resize(); place(); });
+self.labels = () => { const b = document.getElementById('labels'), G = EN.geo(WO._t.model ? WO._t.model.roof : 'a'); b.textContent = ''; for (const w of ['A', 'B']) for (const c of G.cells) { const p = WO.at(w, Math.floor(c / 9) + .5, c % 9 + .5), e = document.createElement('span'); e.textContent = c; e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; b.append(e); } };
+self.until = f => new Promise(ok => { const t = () => f() ? ok() : setTimeout(t, 30); t(); }); await until(() => WO.ready); 
+self.show = (n, who = 'A') => { WO.look(who, true); WO.sync(modelOf(n), {quiet: true}); return until(() => !WO._t.jobs); };
+if (q.has('tools')) {
+  const P = document.getElementById('panel'), b = (t, f) => { const x = document.createElement('button'); x.textContent = t; x.onclick = f; P.append(x); }; let cur = 'mid', S = null;
+  b('HOME', () => WO.home()); for (const l of ['A', 'B', 'both']) b('look ' + l, () => WO.look(l)); for (const l of ['auto', 'low', 'high']) b('gfx ' + l, () => WO.gfx(l)); b('rush', () => WO.rush()); for (const n in STATES) b(n, () => { cur = n; S = stateAt(...STATES[n]); WO.sync(model(S), {quiet: true}); });
+  b('NEXT MOVE', async () => { S = S || stateAt(...STATES[cur]); if (S.over) return; S = EN.apply(S, best(S)); const m = model(S); for (const f of S.fx) await WO.play(f, m); WO.sync(m); }); S = stateAt('a', .5); WO.sync(model(S), {quiet: true});
+} else { THUMBS(); }
+// ---------- the icon: one bed on the roof, seen close (the frame is made far larger than the window) ----------
+self.ICON = async () => {
+  const z = innerWidth, c0 = 3 * 9 + 5, grid = new Array(81).fill(0); for (const c of EN.cellsAt(13, 0, c0)) grid[c] = 1; const P = {grid, beds: [{id: 13, o: 0, c: c0}], pots: [], hives: 1, day: 12, honey: 5}, E0 = {grid: new Array(81).fill(0), beds: [], pots: [], hives: 0, day: 12, honey: 5};
+  WO.look('A', true); WO.sync({roof: 'a', days: 48, P: {A: P, B: E0}, day: 17, cur: 'A', over: false, weeds: false}, {quiet: true}); await until(() => !WO._t.jobs);
+  const F = {w: z * 2.95, h: z * 6}; WO.frame({x: 0, y: 0, ...F}); const m = WO.at('A', 4.36, 6.46); WO.frame({x: z * .5 - m.x, y: z * .5 - m.y, ...F}); await until(() => !WO._t.jobs);
+  const h = WO._t.HS.A, bee = h.bee, G = EN.geo('a'), at = (r, k) => [k - G.w / 2, r - G.h / 2]; h.hv.count && 0; const [hx, hz] = at(3.5, 5.5), [bx, bz] = at(5.16, 6.98);
+  WO.rush(); WO._t.hold(true); WO._t.tw.clear();
+  // fuller than in play: every plant twice, the second a little beside the first but inside the timber
+  const inside = (x, z) => { const r = z + G.h / 2 - 3, k = x + G.w / 2 - 5; return r > .22 && k > .22 && r < 2.78 && k < 2.78 && (r < .78 || k < .78) && Math.hypot(r - .5, k - .5) > .42; }; let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (const m of [h.fl[1], h.lf[1]]) { const n = m.count, M = m.instanceMatrix.array, K = m.instanceColor.array, B = m.geometry.getAttribute('born').array; for (let i = 0; i < n; i++) for (let t = 0; t < 30; t++) { const x = M[i * 16 + 12] + (rnd() - .5) * .7, z1 = M[i * 16 + 14] + (rnd() - .5) * .7; if (!inside(x, z1)) continue; const q0 = m.count++; M.copyWithin(q0 * 16, i * 16, i * 16 + 16); M[q0 * 16 + 12] = x; M[q0 * 16 + 14] = z1; K.copyWithin(q0 * 3, i * 3, i * 3 + 3); B[q0] = -1e4; break; } m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.geometry.getAttribute('born').needsUpdate = true; }
+  bee.put(0, hx + .1, 1.15, hz - .1, .12, .5, .02, 0, -1e4, 2); bee.put(1, hx + .2, 1.1, hz + .1, .47, .62, .02, 0, -1e4, 1.8); bee.done(2);
+  const B = bigBee(); B.position.set(bx, .82, bz); h.g.add(B);
+  WO._t.U.uVeil.value = 0; WO._t.setTime(ICONT); WO._t.step(.0001); WO._t.shadow(); WO._t.step(.0001);
+};
+self.ICONT = 30;
+function bigBee(){                                                                            // the in-game bee is a few pixels wide, so the icon has one of its own
+  const T = THREE, g = new T.Group(), L = o => new T.MeshLambertMaterial(o), put = (geo, mat, x, y, z, sx = 1, sy = sx, sz = sx, to = g) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = mat.transparent !== true; to.add(m); return m; }, ball = new T.SphereGeometry(1, 48, 36);
+  const body = new T.SphereGeometry(1, 64, 160); body.rotateX(Math.PI / 2); { const q = body.attributes.position, c = new Float32Array(q.count * 3), y = new T.Color('#ffb31a'), d = new T.Color('#3a2113'), t = new T.Color(); for (let i = 0; i < q.count; i++) { const v = q.getZ(i), s = Math.sin((v + .13) * 8.2), k = Math.min(1, Math.max(0, s * 5 + .5)); t.copy(y).lerp(d, v > .72 ? 0 : k); c.set([t.r, t.g, t.b], i * 3); } body.setAttribute('color', new T.BufferAttribute(c, 3)); }
+  put(body, L({vertexColors: true}), 0, 0, 0, .4, .37, .52); const dark = L({color: '#2a170e'}), head = new T.Group(); head.position.set(0, .07, .5); head.rotation.x = -.62; g.add(head); put(ball, L({color: '#ffc132'}), 0, 0, 0, .3, .29, .27, head);
+  for (const e of [-1, 1]) { put(ball, dark, e * .14, .02, .222, .07, .088, .05, head); put(ball, new T.MeshBasicMaterial({color: '#ffffff'}), e * .14 - .02, .055, .266, .022, .026, .015, head); put(ball, L({color: '#ff8a5c'}), e * .205, -.085, .165, .052, .034, .03, head); const an = put(new T.CylinderGeometry(.014, .018, .3, 8), dark, e * .13, .37, .0, 1, 1, 1, head); an.rotation.set(-.12, 0, -e * .42); put(ball, dark, e * .195, .515, -.018, .042, .042, .042, head); }
+  const w = new T.Shape(); w.moveTo(0, 0); w.bezierCurveTo(.2, .16, .3, .52, .1, .74); w.bezierCurveTo(-.04, .88, -.28, .76, -.27, .5); w.bezierCurveTo(-.26, .28, -.1, .1, 0, 0); const wg = new T.ExtrudeGeometry(w, {depth: .012, bevelEnabled: true, bevelSize: .014, bevelThickness: .01, bevelSegments: 3, curveSegments: 40}), wm = new T.MeshLambertMaterial({color: '#f4fbff', emissive: '#9fc4dc', emissiveIntensity: .55, transparent: true, opacity: .86});
+  for (const e of [-1, 1]) for (const [k, sc, up] of [[.95, 1.02, .5], [1.75, .72, .34]]) { const p = new T.Group(); p.position.set(e * .12, .33, .06 - (k > 1 ? .2 : 0)); p.rotation.set(0, e * (k > 1 ? .55 : .1), 0); const q = put(wg, wm, 0, 0, 0, e * sc, sc, sc, p); q.rotation.set(-Math.PI / 2 + up, 0, -e * 1.05); g.add(p); }
+  g.rotation.set(-.12, -.62, .08, 'YXZ'); g.scale.setScalar(1.08); return g;
+}
+self.READY = true;
+</script></body></html>
