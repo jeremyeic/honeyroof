@@ -44,7 +44,7 @@ NET.me=()=>(G&&G.gid===NET.gid&&G.net.internet&&!G.oneSeat&&G.mySeat)||'';
 
 // ---------- starting games ----------
 const firstTime=()=>{ if(prefs.seen.lesson||prefs.seen.intro) return; prefs.seen.intro=1; savePrefs(); openSheet({k:'intro'}); };      // over the game that has just started
-const openSheet=s=>{ ui.sheet=s; snd('open'); renderLayer(); }, closeSheet=()=>{ stopListen(); if(ui.sheet) snd('close'); ui.sheet=null; renderLayer(); }, saveName=()=>{ const e=$('#myname'); if(e){ myName=P.cleanName(e.value); LS.set('name',myName); } };
+const openSheet=s=>{ ui.sheet=s; snd('open'); renderLayer(); }, closeSheet=()=>{ stopListen(); if(ui.sheet) snd('close'); ui.sheet=null; renderLayer(); }, saveName=()=>{ const e=$('#myname'); if(!e) return; const n=P.cleanName(e.value); if(n!==myName){ myName=n; LS.set('name',n); clearTimeout(nameT); nameT=setTimeout(tellName,800); } };
 ui.hseat=LS.get('seat','A')==='B'?'B':'A';
 function hostGame(via){ saveName(); const s=ui.hseat, g=makeGame({role:'host',hostSeat:s,mySeat:s,net:{internet:via!=='sound',sound:via==='sound'}}); g.names[s]=myName||'Host'; g.names[opp(s)]='Guest'; if(via==='nearby') NEAR.mark(g.gid,true); games[g.gid]=g; openGame(g.gid); sendAll([...invite(g),alertLine(g)].filter(Boolean)); openSheet({k:'link'}); }
 function localGame(lv){ saveName(); const s=ui.hseat, g=makeGame({role:'local'}); g.names={[s]:myName||(lv!=null?'You':'Player 1'),[opp(s)]:lv!=null?LEVELS[lv]:LS.get('name2','Player 2')}; if(lv!=null) g.ai={seat:opp(s),level:lv}; games[g.gid]=g; openGame(g.gid); }
@@ -99,6 +99,10 @@ const relayout=()=>{ WD.resize(); requestAnimationFrame(()=>{ if(!ui.home&&V){ r
 
 // ---------- start ----------
 window.__deleteSaved=id=>{ if(!dropGame(id)) return false; clearTimeout(tellT); tellOngoing(); return true; };
+addEventListener('appplayer',()=>{ const n=appName(); if(!n||n===toldName) return;      // the same as last time: the app's answer to what was typed here
+  clearTimeout(nameT); toldName=n; if(n===myName) return; myName=n; LS.set('name',n); const e=$('#myname'); if(e) e.value=n; if(ui.sheet&&ui.sheet.k==='seat') renderLayer(); });
+document.addEventListener('change',ev=>{ if(ev.target.id!=='myname') return; if(!P.cleanName(ev.target.value)&&appName()) ev.target.value=appName(); saveName(); tellName(); });      // an emptied box goes back to the app's name
+ addEventListener('pagehide',tellName);
 addEventListener('appaudio',()=>{ sxSet(); if(ui.sheet&&ui.sheet.k==='settings') renderLayer(); });
 __openSaved=id=>{ if(!games[id]) return false; ui.sheet=null; ui.over=false; if(!ui.home) goHome(); return openGame(id); };
 window.__HR={get G(){ return G; },get S(){ return S; },get V(){ return V; },get playing(){ return playing; },get games(){ return games; },get stack(){ return stack; },get WD(){ return WD; },onText,NET,SND,NEAR,SYNC,P,E,AI,DO,act,canAct,tableMay,live,prefs,ui,lstep,selectBed,moveTo,mine,jump,setView,skip};
@@ -106,7 +110,7 @@ try{ SX.init(); sxSet(); }catch(_){} setView(prefs.view);
 addEventListener('resize',relayout); addEventListener('sbox',relayout); addEventListener('orientationchange',()=>setTimeout(relayout,250)); document.addEventListener('visibilitychange',()=>{ WD.pause(document.hidden); SX.pause(document.hidden); });
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ if(V&&!ui.home) fitScene(); });
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol)&&!NEAR.on) navigator.serviceWorker.register('sw.js').catch(()=>{});
-{ const q=QS, g=q.get('g'), s=q.get('s'), h=q.get('h'), r=q.get('r'), x=+(q.get('x')||0), j=(q.get('j')||'').toLowerCase(), o=q.get('open'); if(g||j||o) try{ history.replaceState(null,'',location.pathname); }catch(_){} tellOngoing();
+{ const q=QS, g=q.get('g'), s=q.get('s'), h=q.get('h'), r=q.get('r'), x=+(q.get('x')||0), j=(q.get('j')||'').toLowerCase(), o=q.get('open'); if(g||j||o) try{ history.replaceState(null,'',location.pathname); }catch(_){} tellOngoing(); if(INAPP&&window.__appPlayer&&!window.__appPlayer.name&&myName) postName();
   if(/^[0-9a-z]{5}$/.test(g||'')&&/^[AB]$/.test(s||'')&&/^[AB]$/.test(h||'')){ const kn=E.ROOFS.some(y=>y.id===r)&&(x===0||x===1), k={role:s===h?'host':'join',hostSeat:h,mySeat:s,joined:true,sentJ:true,names:{A:P.cleanName(q.get('a'))||'Player 1',B:P.cleanName(q.get('b'))||'Player 2'}}; if(!games[g]) games[g]=makeGame({gid:g,...k,net:{internet:true,sound:false},...(kn?{roof:r,x,known:true}:{known:false,newer:!!r})}); else if(games[g].role!=='local'){ games[g].net.internet=true; if(!games[g].mySeat&&!games[g].table) Object.assign(games[g],k); } openGame(g); }
   else if(o&&games[o]) openGame(o);
   else if(/^[0-9a-z]{5}$/.test(j)){ if(games[j]) openGame(j); else { ui.jcode=j; if(myName) joinCode(j); else { ui.joinBox=true; WD.home(true); SX.music('home'); render(); const e=$('#jcode'); if(e) e.scrollIntoView({block:'center'}); toast('You’re invited','Type your name, then tap Join.'); } } }

@@ -28,6 +28,12 @@ const okGame = (g,k) => !!(g&&typeof g==='object'&&g.gid===k&&Array.isArray(g.mo
 let games = LS.get('games',{})||{}, book = LS.get('book',{})||{}; for(const k of Object.keys(games)) if(!okGame(games[k],k)) delete games[k];      // a damaged entry mustn't take the whole list with it
 if(LISTONLY){ if(APPDEL&&games[APPDEL]){ delete games[APPDEL]; try{ localStorage.setItem('honeyroof.games',JSON.stringify(games)); }catch(_){} if(NEAR.on) NEAR.keep(x=>x!==APPDEL); } tellOngoing(); return; }
 let G=null, stack=null, S=null, V=null, applied=0, myName=LS.get('name','');
+// Pocket Table has one name for every game: window.__appPlayer = {name}, and 'appplayer' when it changes. "" (or a name with no letters this game knows) leaves the name here as it is
+const appName = () => P.cleanName((window.__appPlayer||{}).name);
+if(appName()&&appName()!==myName){ myName=appName(); LS.set('name',myName); }
+let toldName=myName, nameT=0;      // the last name both sides know, and the wait until typing is over
+const postName = () => { try{ window.webkit.messageHandlers.app.postMessage({op:'name',name:myName}); }catch(_){} };
+const tellName = () => { clearTimeout(nameT); if(!INAPP||!window.__appPlayer||!myName||myName===toldName) return; toldName=myName; postName(); };
 const ui = {home:true,sheet:null,sel:null,toastQ:[],joining:null,invite:null,joinBox:false,nearBox:false,asTable:false,over:false,overSeen:null,quietUntil:0,quietCap:0,peek:null,info:null,tips:false,tip:null,cap:'',hint:null};
 const quiet = () => Date.now()<ui.quietUntil;
 
