@@ -17,8 +17,8 @@ const cap = s => s.charAt(0).toUpperCase()+s.slice(1), FL = E.FLOWERS.map(f=>f==
 const UNIT = {lawn:'squares',rows:'full rows',corners:'corners',chimney:'squares',meadow:'squares',hum:'hives',mixed:'beds'}, quote = k => `“${WISH[k].name}”`;
 const GIFT = {pot:'a flower pot for any one square',jar:`a jar of ${RULE.jar} honey`,treat:'a treat for the cat'};
 // What to call a bed, so that it can't be mistaken for another one in reach
-function called(S,id){ const l=[]; for(let i=0;i<E.reach(S);i++) l.push(E.stall(S,i)); const b=BEDS[id], f=FL[b.f], same=l.filter(x=>x!==id&&BEDS[x].f===b.f), cost=same.filter(x=>BEDS[x].cost===b.cost), days=cost.filter(x=>BEDS[x].days===b.days);
-  const n=!cost.length?f:!days.length?`${b.days}-day ${f}`:`${l.indexOf(id)<l.indexOf(days[0])?'near':'far'} ${f}`; return {n, the:`the ${same.length&&!cost.length?`${f} for ${b.cost} honey`:n}`}; }
+function called(S,id){ const l=[]; for(let i=0;i<E.reach(S);i++) l.push(E.stall(S,i)); const b=BEDS[id], f=FL[b.f], steps=z=>(S.ring.indexOf(z)-S.cat+S.ring.length)%S.ring.length, same=l.filter(x=>x!==id&&BEDS[x].f===b.f), cost=same.filter(x=>BEDS[x].cost===b.cost), days=cost.filter(x=>BEDS[x].days===b.days);
+  const n=!cost.length?f:!days.length?`${b.days}-day ${f}`:`${steps(id)<steps(days[0])?'near':'far'} ${f}`; return {n, the:`the ${same.length&&!cost.length?`${f} for ${b.cost} honey`:n}`}; }
 const short = (...l) => l.find(t=>t.length<=34)||l[l.length-1];
 function rowOf(G,c){ const r=Math.floor(c/W), all=[...G.cells,...G.solid].filter(x=>Math.floor(x/W)===r), top=Math.floor(Math.min(...G.cells,...G.solid)/W); return `row ${r-top+1}, square ${c-Math.min(...all)+1}`; }
 
@@ -48,7 +48,7 @@ function* wishPlace(S,w,id,G,tried){
   const least=Math.max(...tried.map(q=>worth(q.o,q.c)))+.3; for(const q of E.spots(S,w,id)){ const v=worth(q.o,q.c); if(v>least&&(!best||v>best.v+1e-9)) best={o:q.o,c:q.c,v}; if(++n%16===0) yield; } return best; }
 
 // ---------- everything that could be a reason, each with what it's worth in points and which part of the balance it belongs to ----------
-const dead = (g,G) => G.cells.filter(c=>!g[c]&&G.nb[c].filter(x=>G.open[x]&&!g[x]).length<2);      // bare squares with at most one bare neighbour: hard to reach with a bed
+const dead = (g,G) => G.cells.filter(c=>!g[c]&&G.nb[c].filter(x=>G.open[x]&&!g[x]).length<2);      // bare squares with at most one bare neighbour: a bed hardly gets there
 function facts(S,w,x,all,G){
   const p=S.P[w], q=S.P[opp(w)], Y=x.Y, y=Y.P[w], D=G.days, left=(D-p.day)/D, out=[], add=(k,fam,pts,t,n)=>{ if(pts>0) out.push({k,fam,pts,t,n:n||{}}); };
   const got=Y.fx.filter(f=>f.k==='wish'), gift=Y.fx.filter(f=>f.k==='gift'), n0=E.patches(S,w), n1=x.patches, bare=E.bare(Y,w);
@@ -76,7 +76,7 @@ function facts(S,w,x,all,G){
     add('price','gh',Math.max(.05,b.size*sq-half(b.cost+days)+(best?.5:0)),best?`${b.size} squares for ${price} is the best price per square in reach.`:left<X.late?`Bare squares cost points soon, and this covers ${b.size} for ${price}.`:`It covers ${b.size} squares for ${rate(b.id)<=1.2?'only ':''}${price}.`,{s:b.size,c:b.cost,d:days,best});
     if(left<=X.late&&days<3&&D>y.day) add('days','honey',x.slow>days?half(x.slow-days)+.4:0,`It takes only ${pl(days,'day')}, and just ${pl(D-p.day,'day is','days are')} left for you.`,{d:days,left:D-p.day});
     // would the neighbour really take it? Ask their best answer to the best other thing you could do
-    const alt=all.find(z=>z!==x&&z.k!==x.k&&!z.again&&!z.Y.over&&!z.Y.pots&&z.Y.cur!==w&&z.l.length), a=alt&&alt.l[0].a; if(a&&a.t==='bed'&&E.stall(alt.Y,a.i)===b.id){ const o=alt.l.find(z=>z.a.t!=='bed'||E.stall(alt.Y,z.a.i)!==b.id); if(o) add('deny','them',Math.min(3,alt.l[0].v-o.v),`{them} has the ${b.cost} honey for it and would probably take it next.`,{id:b.id,c:b.cost,alt:alt.a}); }
+    const alt=all.find(z=>z!==x&&z.k!==x.k&&!z.again&&!z.Y.over&&!z.Y.pots&&z.Y.cur!==w&&z.l.length), a=alt&&alt.l[0].a; if(a&&a.t==='bed'&&E.stall(alt.Y,a.i)===b.id){ const o=alt.l.find(z=>z.a.t!=='bed'||E.stall(alt.Y,z.a.i)!==b.id); if(o) add('deny','them',Math.min(3,alt.l[0].v-o.v),`{them} can pay the ${b.cost} honey for it and would probably take it next.`,{id:b.id,c:b.cost,alt:alt.a}); }
   } else if(S.pots){ loose(); const n=x.fit; add('room','ground',.02+n*.01,!n?'It covers a bare square, and that saves a point of weeds.':n===x.reach?`All ${n} beds in reach still fit on your roof after this.`:`${n} of the ${x.reach} beds in reach still fit on your roof after this.`,{n,m:x.reach}); }
   else rest(S,w,x,all,G,add,left);
   return out; }
@@ -94,7 +94,7 @@ function rest(S,w,x,all,G,add,left){
   else if(id!=null&&can.includes(id)&&between) add('wait','me',.9,`${cap(called(S,id).the)} can wait: {them} probably won’t take ${one(id)?'it':'them'} next.`,{id});
   const dear=can.every(id=>{ const b=BEDS[id]; return b.size*RULE.bare+RULE.patch<half(b.cost+Math.min(b.days,G.days-p.day)-b.hives*E.harvests(S,p.day,G.days)); });
   if(first&&left<X.late&&dear) add('end','honey',1.5,`The end is near, and no bed you can pay for saves more points than it costs.`,{n:can.length});
-  if(first&&gap>=.5) add('nothing','honey',.5,can.length===1?`The one bed you could take now, ${called(S,can[0]).the}, isn’t worth its price.`:`You could take ${can.length} beds now, but none is worth its honey and days yet.`,{n:can.length});
+  if(first&&gap>=.5) add('nothing','honey',.5,can.length===1?`The one bed you could take now, ${called(S,can[0]).the}, isn’t worth its price.`:`You could take ${can.length} beds now, but none is worth its honey and days.`,{n:can.length});
   else if(first) add('even','honey',.5,`${n} honey for ${pl(n,'day')} is worth as much as any bed you could take now.`,{n});
   if(n<3&&!x.again&&x.Y.cur!==w&&!x.Y.over) add('turn','them',.6,`It takes only ${pl(n,'day')}, and then {them} has to choose before you.`,{n});
   add('keep','honey',.1,`It costs nothing and leaves you with ${h} honey.`,{h}); }
@@ -147,7 +147,7 @@ function* think(S,out){
   for(const x of pick){ x.why=reason(S,x,top.filter(y=>y!==x),used); used.push(x.why.t); }
   const vs=S.pots?versusPot:versus, labels=[]; for(const x of pick){ let t; if(x.b){ const n=called(S,x.b.id).n; t=short(`Take the ${n} for ${x.b.cost} honey`,`Take the ${n}, ${x.b.cost} honey`); } else if(S.pots){ t=x.k==='single'?'Put the pot in a single gap':x.k==='nook'&&tight<2?'Put the pot in the narrow corner':`Put the pot in ${x.at}`; if(labels.includes(t)) t=`Put the pot in ${x.at}`; } else { const n=x.Y.P[w].day-p.day; t=`Rest ${pl(n,'day')} for ${n} honey`; } labels.push(t); x.label=t; }
   const list=pick.map((x,i)=>{ const gap=pick[0].v-x.v, others=i?[pick[0]]:pick.slice(1); let m=[treatLine(S,w,x)];
-    if(i) m.push(behind(gap)); else if(!others.length){ if(top.length>1){ const g=Math.floor(top[0].v-top[1].v); m.push(vs(S,w,top[1],x,G)); if(g>0) m.push(`Everything else comes out at least ${pl(g,'point')} behind.`); } else if(S.pots) m.push(found.length>1?versusPot(S,w,found[1],x,G):'It’s your only bare square.'); else m.push(...alone(S,w,x)); } for(const y of others) m.push(vs(S,w,y,x,G));
+    if(i) m.push(behind(gap)); else if(!others.length){ if(top.length>1){ const g=Math.floor(top[0].v-top[1].v); m.push(vs(S,w,top[1],x,G)); if(g>0) m.push(`Every other idea comes out at least ${pl(g,'point')} behind.`); } else if(S.pots) m.push(found.length>1?versusPot(S,w,found[1],x,G):'It’s your only bare square.'); else m.push(...alone(S,w,x)); } for(const y of others) m.push(vs(S,w,y,x,G));
     m=m.filter(t=>t&&t!==x.why.t); return {a:x.a,label:x.label,why:x.why.t,more:m.slice(0,3),k:x.why.k,n:x.why.n,gap}; });
   out.push(...list); }
 // What kind of place a square is for a pot. Two squares of the same kind are the same idea.
