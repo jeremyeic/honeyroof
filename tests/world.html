@@ -34,6 +34,7 @@ self.modelOf = n => model(stateAt(...STATES[n])); self.modelFrom = model;
 
 // ---------- the free part of the window at each size, as the page will have it ----------
 self.FRAME = () => { const w = innerWidth, h = innerHeight; if (w > h * 1.2) return h < 500 ? {x: 0, y: 42, w: w * .62, h: h - 48, wide: true} : {x: 0, y: h * .09, w, h: h * .6, wide: true}; return {x: 0, y: Math.round(h * (h < 700 ? .16 : .17)), w, h: Math.round(h * .51)}; };
+self.TITLE = () => { const w = innerWidth, h = innerHeight; return w > h * 1.2 ? {x: 0, y: h * .05, w: w / 2, h: h * .88} : {x: 0, y: Math.round(h * .207), w, h: Math.round(h * .237)}; };      // the free space on the title page: under the title, or beside it
 const place = () => { const f = FRAME(), b = document.getElementById('bar'), m = document.getElementById('market'), w = innerWidth, h = innerHeight; const set = (e, x, y, a, c) => Object.assign(e.style, {left: x + 'px', top: y + 'px', width: a + 'px', height: c + 'px'}); set(b, 10, 10, (h < 500 ? w * .62 : w) - 20, Math.max(28, f.y - 18)); h < 500 ? set(m, w * .62 + 4, 10, w * .38 - 14, h - 20) : set(m, 10, f.y + f.h + 8, w - 20, h - f.y - f.h - 18); WO.frame(f); };
 self.THUMBS = (l = [0, 7, 13, 19, 25], size = 74) => { const m = document.getElementById('market'); m.textContent = ''; for (const id of l) m.append(WO.thumb(id, 0, size)); };
 self.moves = 0; WO.init(document.getElementById('world'), {gfx: q.get('gfx') || 'auto', still: q.has('still'), onMove: () => { moves++; if (self.LABELS) labels(); }});
@@ -41,7 +42,7 @@ WO.onThumb = id => { (self.thumbed = self.thumbed || []).push(id); };
 place(); addEventListener('resize', () => { WO.resize(); place(); });
 self.labels = () => { const b = document.getElementById('labels'), G = EN.geo(WO._t.model ? WO._t.model.roof : 'a'); b.textContent = ''; for (const w of ['A', 'B']) for (const c of G.cells) { const p = WO.at(w, Math.floor(c / 9) + .5, c % 9 + .5), e = document.createElement('span'); e.textContent = c; e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; b.append(e); } };
 self.until = f => new Promise(ok => { const t = () => f() ? ok() : setTimeout(t, 30); t(); }); await until(() => WO.ready); 
-self.show = (n, who = 'A') => { WO.look(who, true); WO.sync(modelOf(n), {quiet: true}); return until(() => !WO._t.jobs); };
+self.show = (n, who = 'A') => { WO.frame(FRAME()); WO.look(who, true); WO.sync(modelOf(n), {quiet: true}); return until(() => !WO._t.jobs); };
 if (q.has('tools')) {
   const P = document.getElementById('panel'), b = (t, f) => { const x = document.createElement('button'); x.textContent = t; x.onclick = f; P.append(x); }; let cur = 'mid', S = null;
   b('HOME', () => WO.home()); for (const l of ['A', 'B', 'both']) b('look ' + l, () => WO.look(l)); for (const l of ['auto', 'low', 'high']) b('gfx ' + l, () => WO.gfx(l)); b('rush', () => WO.rush()); for (const n in STATES) b(n, () => { cur = n; S = stateAt(...STATES[n]); WO.sync(model(S), {quiet: true}); });

@@ -12,6 +12,8 @@ const list = (a,and='and') => a.length<2?a.join(''):a.slice(0,-1).join(', ')+' '
 const cap = s => s[0].toUpperCase()+s.slice(1), q_ = k => `“${WISH[k].name}”`;
 const len = t => t.replace(/<[^>]+>/g,'').replace(/&[a-z#0-9]+;/g,'x').length;
 const L = (i,t) => ({i,t}), cut = l => l.filter(x=>x&&x.t).slice(0,MAX);
+// at most 6 lines, in the order they are given. When there are more, the ones with the highest number are left out
+const trim = l => { l=l.filter(x=>x&&x[1]&&x[1].t); while(l.length>MAX){ let k=0; l.forEach((x,i)=>{ if(x[0]>=l[k][0]) k=i; }); l.splice(k,1); } return l.map(x=>x[1]); };
 // two sentences on one line when they fit, on two when they don't
 const fit = (i,a,b,i2) => !b?[L(i,a)]:!a?[L(i2||i,b)]:len(a+' '+b)<=LONG?[L(i,a+' '+b)]:[L(i,a),L(i2||i,b)];
 // 2 honey make 1 point. An odd amount is worth one point more or less, depending on what else is in the pot
@@ -65,26 +67,25 @@ const granted = (X,w) => X.fx.filter(f=>f.k==='wish'&&f.w===w).map(f=>L('wish',`
 function hiveText(b,n){ return !b.hives?'':n===1?`Its ${pl(b.hives,'hive')} ${b.hives===1?'brings':'bring'} ${b.hives} honey at the last harvest: ${pts(b.hives)}.`:`Its ${pl(b.hives,'hive')} ${b.hives===1?'brings':'bring'} ${b.hives} honey at each of ${n} harvests to come: ${b.hives*n} honey, ${pts(b.hives*n)}.`; }
 // why it doesn't fit there
 function blocked(S,w,id,at){ const G=geo(S.roof), g=S.P[w].grid, l=E.cellsAt(id,at.o,at.c); if(!l||l.some(c=>!G.open[c]&&!G.solid.includes(c))) return 'It doesn’t fit there: part of it is over the edge.'; if(l.some(c=>G.solid.includes(c))) return `It doesn’t fit there: the ${THING[S.roof]||'chimney'} is in the way.`; const n=l.filter(c=>g[c]).length; return `It doesn’t fit there: ${pl(n,'square')} ${n===1?'is':'are'} planted already.`; }
+// Only about two lines show on a phone without scrolling, so what decides the choice comes first: going again or something on the way, then the hives, then holes and wishes. The cost is last: the page shows it anyway.
 function bed(S,w,i,place,ctx){
   const id=i>=0&&i<S.ring.length?E.stall(S,i):null; if(id==null) return [L('cat','There’s no bed there.')]; if(S.over) return [L('day','The summer is over, so nobody plants any more.')];
-  const b=BEDS[id], p=S.P[w], a=who(ctx,w), o=who(ctx,opp(w)), D=last(S), now=S.cur===w&&!S.pots, far=E.needsTreat(i), out=[]; let ok=true; const no=(i,t)=>{ ok=false; out.push(L(i,t)); };
+  const b=BEDS[id], p=S.P[w], a=who(ctx,w), o=who(ctx,opp(w)), D=last(S), now=S.cur===w&&!S.pots, far=E.needsTreat(i), cover=`It covers ${b.size} squares`; let no=null;
   if(p.day>=D) return [L('day',`${a.N}${a.are} on the last day, so ${a.n} ${a.v('plant')} no more beds.`)];
-  if(S.cur!==w) out.push(L('cat',`It’s ${o.your} turn now, so this bed may be gone later.`)); else if(S.pots) out.push(L('pot',`${a.N} ${a.v('place')} the flower pot first.`));
-  // can't be done: the reason comes first
-  if(i>=RULE.reach+RULE.more) no('cat','It’s too far away: the cat doesn’t go there, not even for a treat.');
-  else if(far&&!p.treats) no('treat',`The cat only goes this far for a treat, and ${a.n} ${a.have} none.`);
-  if(ok&&b.cost>p.honey){ no('honey',`It costs ${b.cost} honey, and ${a.n} ${a.have} ${p.honey}: ${b.cost-p.honey} too few.`); if(now){ const to=E.restTo(S,w), y=way(S,w,to,p.hives,E.bare(S,w)), n=p.honey+to-p.day+y.honey; out.push(L('honey',`Resting now would bring ${a.n} to ${n} honey${n<b.cost?', still too few':''}.`)); } }
-  else if(ok&&place&&!E.fits(S,w,id,place.o,place.c)) no('bare',blocked(S,w,id,place)); else if(ok&&!place&&!E.anySpot(S,w,id)) no('bare',`There’s no room for it on ${a.your} roof, however it lies.`);
-  // what it is worth and where it leads. With a place: what that place does comes first, then what the bed does anywhere
-  const to=Math.min(D,p.day+b.days), bare0=E.bare(S,w), y=way(S,w,to,p.hives+b.hives,bare0-b.size), left=p.honey-b.cost, X=ok&&now&&place?E.apply(S,{t:'bed',i,o:place.o,c:place.c},true):null, cover=`It covers ${b.size} squares`;
-  if(X){ const g=gaps(S,X,w), n=bare0-b.size; out.push(...granted(X,w),L('bare',!g?`${cover}. ${n} ${n===1?'stays':'stay'} bare, in ${pl(E.patches(X,w).length,'patch','patches')}.`:len(cover+'. '+g)<=LONG?cover+'. '+g:g)); }
-  if(ok) out.push(far?L('treat',`It costs ${b.cost} honey and 1 treat: ${a.n} ${a.v('keep')} ${left||'no'} honey and ${p.treats>1?pl(p.treats-1,'treat'):'no treats'}.${b.hives?'':' It has no hives.'}`):L('honey',`It costs ${b.cost} honey${b.hives?'':' and has no hives'}. ${a.N} ${a.have} ${p.honey}, so ${left||'nothing'} ${left>1?'are':'is'} left.`));
-  const free=b.days-(to-p.day), go=free?`It takes ${pl(b.days,'day')}, but only ${to-p.day===1?'1 is':to-p.day+' are'} left. The other ${free===1?'1 costs':free+' cost'} nothing.`:`It takes ${pl(b.days,'day')}, to day ${to}.`, hive=b.hives?L('hive',hiveText(b,E.harvests(S,p.day,D))):null;
-  if(!ok||!now) return cut([...out,hive,L('day',go),L('bare',cover+'.')]);
-  const next=!X||X.pots?after(S,w,to):X.over?'over':X.cur; out.push(...fit('day',go,turnText(S,w,to,next,X?X.pots:y.pots,ctx)),hive,X?L('wish',wishText(S,X,w)):null,L(wayIcon(y),wayText(y,`a flower pot ${a.n} ${a.v('have','has')} no room for`)));
-  if(!X) out.push(L('bare',`${cover}: ${pl(b.size*RULE.bare,'point')} less to lose at the end.`));
-  if(next!=='over'&&next!==w){ let Y=X; if(!Y){ const at=(S.cat+i)%S.ring.length, ring=S.ring.filter(x=>x!==id); Y=Object.assign({},S,{ring,cat:ring.length?at%ring.length:0}); } out.push(L('cat',choiceText(Y,next,ctx))); }
-  return cut(out); }
+  const to=Math.min(D,p.day+b.days), free=b.days-(to-p.day), go=free?`It takes ${pl(b.days,'day')}, but only ${to-p.day===1?'1 is':to-p.day+' are'} left. The other ${free===1?'1 costs':free+' cost'} nothing.`:`It takes ${pl(b.days,'day')}, to day ${to}.`, hive=b.hives?L('hive',hiveText(b,E.harvests(S,p.day,D))):null;
+  // what's missing, if it can't be done
+  if(i>=RULE.reach+RULE.more) no=L('cat','It’s too far away: the cat doesn’t go there, not even for a treat.');
+  else if(far&&!p.treats) no=L('treat',`${a.N} ${a.v('need')} a treat for the cat to go that far, and ${a.n} ${a.have} none.`);
+  else if(b.cost>p.honey) no=L('honey',`${a.N}${a.are} ${b.cost-p.honey} honey short: it costs ${b.cost}, and ${a.n} ${a.have} ${p.honey}.`);
+  else if(place&&!E.fits(S,w,id,place.o,place.c)) no=L('bare',blocked(S,w,id,place)); else if(!place&&!E.anySpot(S,w,id)) no=L('bare',`There’s no room for it on ${a.your} roof, however it lies.`);
+  if(no||!now){ let more=null; if(no&&no.i==='honey'&&now){ const t=E.restTo(S,w), n=p.honey+t-p.day+way(S,w,t,p.hives,E.bare(S,w)).honey; more=L('honey',`Resting now would bring ${a.n} to ${n} honey${n<b.cost?', still too few':''}.`); }
+    return cut([no,S.cur!==w?L('cat',`It’s ${o.your} turn now, so this bed may be gone later.`):S.pots?L('pot',`${a.N} ${a.v('place')} the flower pot first.`):null,more,hive,L('day',go),L('bare',cover+'.')]); }
+  const bare0=E.bare(S,w), n=bare0-b.size, left=p.honey-b.cost, y=way(S,w,to,p.hives+b.hives,n), X=place?E.apply(S,{t:'bed',i,o:place.o,c:place.c},true):null, next=!X||X.pots?after(S,w,to):X.over?'over':X.cur, again=next!==opp(w)||free>0||to>=D, hole=X?gaps(S,X,w):'';
+  const turn=turnText(S,w,to,next,X?X.pots:y.pots,ctx), days=(len(go+' '+turn)<=LONG?[L('day',go+' '+turn)]:[L('day',turn),L('day',go)]).map((x,k)=>[k?3:1,x]);
+  let Y=X; if(!Y){ const at=(S.cat+i)%S.ring.length, ring=S.ring.filter(x=>x!==id); Y=Object.assign({},S,{ring,cat:ring.length?at%ring.length:0}); }
+  return trim([...(again?days:[]),[2,L(wayIcon(y),wayText(y,`a flower pot ${a.n} ${a.v('have','has')} no room for`))],[2,hive],...(X?granted(X,w).map(x=>[1,x]):[]),[2,L('bare',hole&&(len(cover+'. '+hole)<=LONG?cover+'. '+hole:hole))],X?[5,L('wish',wishText(S,X,w))]:null,...(again?[]:days),
+    next===opp(w)?[4,L('cat',choiceText(Y,next,ctx))]:null,hole?null:[6,L('bare',X?`${cover}. ${n} ${n===1?'stays':'stay'} bare, in ${pl(E.patches(X,w).length,'patch','patches')}.`:`${cover}: ${pl(b.size*RULE.bare,'point')} less to lose at the end.`)],
+    [7,far?L('treat',`It costs ${b.cost} honey and 1 treat: ${a.n} ${a.v('keep')} ${left||'no'} honey and ${p.treats>1?pl(p.treats-1,'treat'):'no treats'}.${b.hives?'':' It has no hives.'}`):L('honey',`It costs ${b.cost} honey${b.hives?'':' and has no hives'}. ${a.N} ${a.have} ${p.honey}, so ${left||'nothing'} ${left>1?'are':'is'} left.`)]]); }
 
 // ---------- resting ----------
 function rest(S,w,ctx){
@@ -99,35 +100,36 @@ function rest(S,w,ctx){
     L('bare',`Nothing gets planted: ${pl(E.bare(S,w),'square')} ${E.bare(S,w)===1?'stays':'stay'} bare.`)]); }
 
 // ---------- wishes ----------
+// what to do for it, in plain words, and then what exactly counts
 const RULES = {
-  lawn:   (G,m)=>{ const n=Math.sqrt(m); return [`A planted square of ${n} by ${n}, anywhere on the roof. Flower pots count too.`]; },
-  rows:   (G,m)=>[`${m} full rows, counted from left to right. Flower pots count too.`,'Gaps in the roof don’t matter. Only bare squares keep a row from being full.'],
-  corners:(G,m)=>[`All ${m} corners of the roof have to be planted. Flower pots count too.`,'A corner has no roof on two sides that meet.'],
-  chimney:(G,m)=>[`All ${m} squares around the ${THING[G.id]||'chimney'}, also at its corners. Flower pots count.`],
-  meadow: (G,m)=>[`${m} squares of the same flower, all joined side by side.`,'Touching at a corner isn’t enough, and flower pots don’t count.'],
-  hum:    (G,m)=>[`${m} hives on one roof. They’re the small houses on the beds.`],
-  mixed:  (G,m)=>[`${m} beds that each touch beds of all 3 other flowers.`,'Side by side counts, touching at a corner doesn’t. Flower pots don’t count.'],
+  lawn:   (G,m)=>{ const n=Math.sqrt(m); return [`Plant a square of ${n} by ${n} anywhere on the roof, with nothing bare inside it.`,'Flower pots count too.']; },
+  rows:   (G,m)=>[`Plant ${m} whole rows, from one edge of the roof to the other.`,'A row runs from left to right. Gaps in it don’t matter, and flower pots count too.'],
+  corners:(G,m)=>[`Plant all ${m} corners of the roof.`,'A corner is a square with no roof on two sides that meet. Flower pots count too.'],
+  chimney:(G,m)=>[`Plant all ${m} squares around the ${THING[G.id]||'chimney'}, also the ones at its corners.`,'Flower pots count too.'],
+  meadow: (G,m)=>[`Join ${m} squares of the same flower, side by side.`,'Touching only at a corner isn’t enough, and flower pots don’t count.'],
+  hum:    (G,m)=>[`Get ${m} hives onto one roof. They’re the small houses on some beds.`,'Each hive also brings 1 honey at every harvest.'],
+  mixed:  (G,m)=>[`Plant ${m} beds that each touch all 3 other flowers.`,'They have to touch side by side, not only at a corner. Flower pots don’t count.'],
 };
 const HAVE = {lawn:(a,b,x)=>`${x.Your} best place for it has ${a} of ${b} squares planted.`,rows:(a,b,x)=>`${x.N} ${x.have} ${a} of the ${b} rows.`,corners:(a,b,x)=>`${x.N} ${x.have} ${a} of the ${b} corners.`,chimney:(a,b,x)=>`${x.N} ${x.have} planted ${a} of the ${b} squares.`,
   meadow:(a,b,x)=>`${x.Your} biggest meadow has ${a} of the ${b} squares.`,hum:(a,b,x)=>`${x.N} ${x.have} ${a} of the ${b} hives.`,mixed:(a,b,x)=>`${x.N} ${x.have} ${a} of the ${b} beds.`};
 // what is closest to being finished
 function nearest(S,w,k){ const G=geo(S.roof), g=S.P[w].grid; if(k!=='rows') return ''; const l=G.rows.map(r=>r.filter(c=>!g[c]).length).filter(n=>n).sort((a,b)=>a-b); return l.length?`The fullest open row needs ${l[0]} more ${l[0]===1?'square':'squares'}.`:''; }
 function wish(S,w,k,ctx){
-  const q=S.wishes.find(x=>x.k===k), G=geo(S.roof), a=who(ctx,w), b=who(ctx,opp(w)), o=opp(w), [n,m]=WISH[k].now(S.P[w],G), [n2]=WISH[k].now(S.P[o],G), rules=RULES[k](G,m).map(t=>L('wish',t));
-  if(!q) return cut([L('wish','This wish isn’t in this game.'),...rules]); const got=x=>q.by.indexOf(x), A=got(w), B=got(o), [P1,P2]=RULE.wish;
-  return cut([A>=0?L('wish',`${a.N} granted it${A?' second':q.by.length?' first':''}: ${pl(RULE.wish[A],'point')}.`):L('wish',HAVE[k](n,m,a)),
-    A>=0?null:B>=0?L('wish',`${b.N} granted it first. ${S.over?'':`${a.N} can still get ${pl(P2,'point')}.`}`.trim()):S.over?null:L('wish',`The first to grant it gets ${pl(P1,'point')}. The other can still get ${P2}.`),
-    ...rules.slice(0,A>=0&&B<0&&!S.over?1:2),B>=0?(A>=0?L('wish',`${b.N} granted it${B?' second':' first'}: ${pl(RULE.wish[B],'point')}.`):null):L('wish',HAVE[k](n2,m,b)),A>=0&&B<0&&!S.over?L('wish',`${b.N} can still get ${pl(P2,'point')} for it.`):null,A<0&&!S.over?L('wish',nearest(S,w,k)):null]); }
+  const q=S.wishes.find(x=>x.k===k), G=geo(S.roof), a=who(ctx,w), b=who(ctx,opp(w)), o=opp(w), [n,m]=WISH[k].now(S.P[w],G), [n2]=WISH[k].now(S.P[o],G), [todo,exact]=RULES[k](G,m).map(t=>L('wish',t)), [P1,P2]=RULE.wish;
+  if(!q) return [todo,exact,L('wish','This wish isn’t in this game.')]; const A=q.by.indexOf(w), B=q.by.indexOf(o), did=(x,i)=>L('wish',`${x.N} granted it ${i?'second':'first'}: ${pl(RULE.wish[i],'point')}.`), left=x=>L('wish',`${x.N} can still get ${pl(P2,'point')} for it.`);
+  return cut([todo,A>=0?did(a,A):L('wish',HAVE[k](n,m,a)),B>=0?did(b,B):L('wish',HAVE[k](n2,m,b)),S.over?null:A>=0&&B>=0?null:A>=0?left(b):B>=0?left(a):L('wish',`The first to grant it gets ${pl(P1,'point')}. The other can still get ${P2}.`),A<0&&!S.over?L('wish',nearest(S,w,k)):null,exact]); }
 
 // ---------- a day on the calendar ----------
 const WHAT = {pot:'It fills 1 square, and it has to be placed at once.',jar:`${RULE.jar} honey are ${pts(RULE.jar)}.`,treat:'With a treat the cat goes further.'};
 function day(S,d,ctx){
-  const D=last(S), out=[], g=S.gifts.find(x=>x.day===d), P=(ctx&&ctx.me==='B'?['B','A']:['A','B']), A=P.map(w=>who(ctx,w)); d=Math.max(0,Math.min(D,Math.round(+d)||0));
-  if(d===D) out.push(L('day',`Day ${D}, the last one. When ${both(ctx)} here, the points are counted.`)); if(d===0) out.push(L('day',`The first day of summer. This is where ${ctx&&ctx.both?'both':'you both'} start.`));
-  if(d&&d%RULE.week===0) out.push(...(S.P.A.day>=d&&S.P.B.day>=d?[L('hive',`Harvest, 1 honey for each hive. Both of ${ctx&&ctx.both?'them':'you'} have had it.`)]:P.map((w,i)=>{ const p=S.P[w], x=A[i]; return p.day>=d?null:L('hive',`Harvest: ${x.n} ${x.v('get')} ${p.hives} honey here, with ${pl(p.hives,'hive')} so far.`); })));
-  if(g){ const x=g.by&&who(ctx,g.by); out.push(g.by?L(g.k==='jar'?'honey':g.k,`${x.N} met the visitor here and got ${gift({k:g.k})}.`):L(g.k==='jar'?'honey':g.k,`A visitor waits here with ${gift({k:g.k})}. The first to come this far gets it.`)); if(!g.by) out.push(L(g.k==='jar'?'honey':g.k,WHAT[g.k])); }
+  d=Math.max(0,Math.min(last(S),Math.round(+d)||0)); const D=last(S), out=[], g=S.gifts.find(x=>x.day===d), P=ctx&&ctx.me==='B'?['B','A']:['A','B'], A=P.map(w=>who(ctx,w)), two=ctx&&ctx.both, crop=d>0&&d%RULE.week===0, icon=g&&(g.k==='jar'?'honey':g.k), met=g&&g.by&&L(icon,`${who(ctx,g.by).N} met the visitor here and got ${GIFT[g.k]}.`);
+  // over and done with: one line
+  if(S.over||S.P.A.day>d&&S.P.B.day>d) return [met||(crop?L('hive',`Harvest. Both${two?'':' of you'} have had it.`):L('day',d?`Day ${d}. Nothing special happened here.`:`The first day of summer, where ${two?'both':'you both'} started.`))];
+  if(d===D) out.push(L('day',`Day ${D}, the last one. When ${both(ctx)} here, the points are counted.`)); if(d===0) out.push(L('day',`The first day of summer. This is where ${two?'both':'you both'} start.`));
+  if(crop) out.push(...(S.P.A.day>=d&&S.P.B.day>=d?[L('hive',`Harvest. Both${two?'':' of you'} have had it.`)]:P.map((w,i)=>{ const p=S.P[w], x=A[i]; return L('hive',p.day>=d?`Harvest: ${x.n} ${x.have} had it.`:`Harvest: ${x.n} ${x.v('get')} ${p.hives} honey here, with ${pl(p.hives,'hive')} so far.`); })));
+  if(g) out.push(...(met?[met]:[L(icon,`A visitor waits here with ${GIFT[g.k]}. The first to come this far gets it.`),L(icon,WHAT[g.k])]));
   if(!out.length) out.push(L('day',`Day ${d}. Nothing special happens here.`));
-  out.push(...P.map((w,i)=>{ const x=A[i], n=d-S.P[w].day; return L('day',n>0?`${x.N}${x.are} ${pl(n,'day')} away from it.`:n===0?`${x.N}${x.are} here now.`:`${x.N} ${x.have} been past it.`); }).filter(()=>!S.over));
+  out.push(...P.map((w,i)=>{ const x=A[i], n=d-S.P[w].day; return n>0?L('day',`${x.N}${x.are} ${pl(n,'day')} away from it.`):n===0?L('day',`${x.N}${x.are} here now.`):null; }));
   return cut(out); }
 
 // ---------- a flower pot ----------

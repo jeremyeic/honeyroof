@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Honeyroof">
-<meta name="build" content="20261228-2202-4ec4eeef">
+<meta name="build" content="20261228-2206-8c8985ee">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1693,7 +1693,7 @@ function thumb(id,o,size){ const px=max(8,Math.round(min(size*min(3,window.devic
   thumbs.set(key,c); let sum=0; for(const t of thumbs.values()) sum+=t.width*t.height*4; for(const [k,t] of thumbs){ if(sum<=THUMBS) break; if(t===c) continue; thumbs.delete(k); sum-=t.width*t.height*4; } return c; }
 function home(jump){ if(!cv) return; if(!atHome) homeT=0; atHome=true; ghost_=null; marks=[]; markKey='[]'; for(const [w,id] of [['A','c'],['B','d']]){ setRoof(R[w],id); const g=madeUp(id); setGarden(R[w],g.beds,g.pots,0); } setLight(.5,0,0); aim(!!jump); dirty=true; }
 // for the tests: a clock that is moved by hand, everything finished at once, and what it all takes
-const test = {clock(t){ clock=t; if(t==null){ last=now(); kick(); } else { cancelAnimationFrame(raf); clearTimeout(nap); raf=nap=0; } }, step(t){ clock=t; dirty=true; for(let i=0;i<4&&step(t);i++); }, full(){ dirty=true; draw(now()); }, busy:()=>!!(glide||job||acts.length||[R.A,R.B].some(stale)||now()<L.t+L.d), stats, bytes, pool:()=>pool.size, live:()=>({raf,nap,cv:!!cv,acts:acts.length}), T:w=>R[w].T, get ratio(){ return ratio; }};
+const test = {clock(t){ clock=t; if(t==null){ last=now(); kick(); } else { cancelAnimationFrame(raf); clearTimeout(nap); raf=nap=0; } }, step(t){ clock=t; dirty=true; for(let i=0;i<4&&step(t);i++); }, full(){ dirty=true; draw(now()); }, frame(){ cancelAnimationFrame(raf); raf=0; return step(now()); }, busy:()=>!!(glide||job||acts.length||[R.A,R.B].some(stale)||now()<L.t+L.d), stats, bytes, pool:()=>pool.size, live:()=>({raf,nap,cv:!!cv,acts:acts.length}), T:w=>R[w].T, get ratio(){ return ratio; }};
 return {init,gfx,resize,pause,frame,look,sync,play,rush,ghost,mark,cellAt,at,roofAt,thumb,onThumb:null,home,stop,test};
 })();
 
@@ -1744,10 +1744,12 @@ const WORLD = (() => {
     const far = other(mode), side = mode === 'A' ? 1 : -1, cot = 1 / Math.tan(c.pitch), full = [], at = s => { const zf = hh + (.3 - slotY(s)) * cot + .5; c[mode] = {x: 0, z: 0, s: 1}; c[far] = {x: side * (hw - hw * s) * .42, z: -zf - hh * s, s}; c.tz = -2.4; const f = fit(c, extent(c, ['A', 'B'], hw, hh), A, pad, .62); full.push([s, f]); return f; };
     let best = .27; const top = at(best); for (let s = .28; s <= .5; s += .01) if (at(s) >= top * (s <= .37 ? .92 : .985)) best = s; at(best); return c;    // the neighbour as big as it can be with this roof (nearly) as big as ever
   }
-  function homeLayout(c, hw, hh){
-    const A = area || {x: 0, y: H * .2, w: W, h: H * .5}, tall = W < H; c.home = 1; c.pitch = (tall ? 21 : 20) * RAD; c.D = 34; c.ty = -1; c.tz = -2; c.yaw = 0;
-    if (tall) { c.A = {x: -hw * .5, z: 5.2, s: 1}; c.B = {x: hw * .66, z: -hh - 1.6, s: 1}; } else { c.A = {x: -hw - .9, z: 1.2, s: 1}; c.B = {x: hw + .9, z: -2.2, s: 1}; }
-    const e = extent(c, ['A', 'B'], hw, hh); fit(c, e, {x: 0, y: H * .2, w: W, h: H * .5}, tall ? -W * .05 : W * .12, .5); const e2 = put(c, 0, -1, 0)[1]; c.cy += H * (tall ? .53 : .56) - e2; return c;
+  function homeLayout(c, hw, hh){                                                          // both gardens in the free space, the horizon a little above them: tried from several heights and distances
+    const A = area || {x: 0, y: H * .2, w: W, h: H * .5}, hy = A.y > H * .13 ? A.y * .52 : A.y + A.h * .17, top = Math.max(A.y, hy + H * .045), B = {x: A.x, y: top, w: A.w, h: A.y + A.h - top}, pad = Math.max(5, A.w * .022); let best = null; c.home = 1; c.ty = -1; c.tz = -2;
+    for (const [a, b] of [[{x: -hw * .5, z: 5.2, s: 1}, {x: hw * .66, z: -hh - 1.6, s: 1}], [{x: -hw - .9, z: 1.2, s: 1}, {x: hw + .9, z: -2.2, s: 1}]]) for (let p = 15; p <= 34; p += 1) for (let D = 26; D <= 46; D += 4) {
+      const t = {...c, A: a, B: b, pitch: p * RAD, D}; const e = [-.1, 0, .1].map(y => extent({...t, yaw: y}, ['A', 'B'], hw, hh)); fit(t, [Math.min(...e.map(q => q[0])), Math.max(...e.map(q => q[1])), Math.min(...e.map(q => q[2])), Math.max(...e.map(q => q[3]))], B, pad, .28); const h0 = t.cy - t.f * Math.tan(t.pitch), v = t.f / D * (1 - 3.2 * Math.abs(h0 - hy) / H) * (1 + .006 * (p - 15)); if (!best || v > best.v) best = {v, t};
+    }
+    return best.t;
   }
 
   // The view: gliding from one pose to the next, or standing still (k = 1)
@@ -1755,7 +1757,7 @@ const WORLD = (() => {
   const mixPose = (a, b, t, arc) => { const o = {}; for (const i of ['yaw', 'pitch', 'D', 'tx', 'ty', 'tz', 'f', 'cx', 'cy', 'home']) o[i] = lerp(a[i], b[i], t); const u = Math.sin(Math.PI * t) * arc; for (const w of ['A', 'B']) { o[w] = {}; for (const i of ['x', 'z', 's']) o[w][i] = lerp(a[w][i], b[w][i], t); o[w].x += w === 'A' ? -u : u; if (arc) o[w].s *= 1 - .24 * Math.sin(Math.PI * t); } return o; };
   function pose(){ if (V.P) return V.P; if (!V.goal) V.goal = layout(V.mode); V.P = V.k >= 1 || !V.from ? V.goal : mixPose(V.from, V.goal, EASE.io(V.k), V.arc); return V.P; }
   const stale = () => { V.goal = null; V.P = null; dirty = true; wake(120); };
-  function drift(t){ const P = pose(); if (!P.home || still) return P; const o = {...P}, k = P.home; o.yaw += k * Math.sin(t * .11) * .16; o.pitch += k * Math.sin(t * .083 + 1) * .02; o.D += k * Math.sin(t * .07) * 1.2; return o; }
+  function drift(t){ const P = pose(); if (!P.home || still) return P; const o = {...P}, k = P.home; o.yaw += k * Math.sin(t * .13) * .1; o.pitch += k * Math.sin(t * .083 + 1) * .012; o.D += k * (.5 + .5 * Math.sin(t * .07)) * 1.2; return o; }
   function go(mode, jump){
     if (mode === V.mode && V.k >= 1) { if (V.P == null) dirty = true; return; } const was = pose(), from = V.mode; V.mode = mode; V.goal = null;
     if (jump || still || !live()) { tw.delete('view'); V.k = 1; V.from = null; V.P = null; dirty = true; moved(true); return; }
@@ -2220,11 +2222,11 @@ outgoingLight = mix(outgoingLight, uTint.rgb * (.35 + dot(outgoingLight, vec3(.5
     const cols = o => [turnOf(o, 1, 0), turnOf(o, 0, 1)], A = cols(a), B = cols(b), inv = [[B[0][0], B[0][1]], [B[1][0], B[1][1]]], M = [[0, 0], [0, 0]]; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) M[i][j] = A[0][i] * inv[0][j] + A[1][i] * inv[1][j];     // in (row, column): M takes the new lie to the old one
     const det = M[0][0] * M[1][1] - M[0][1] * M[1][0]; let sx = 1, sz = 1, m = M; if (det < 0) { if (M[1][1] > 0) sz = -1; else sx = -1; m = [[M[0][0] * sz, M[0][1] * sx], [M[1][0] * sz, M[1][1] * sx]]; } const th = Math.atan2(m[1][0], m[0][0]), g = X.hand.g; run('spin', 130, k => { const e = EASE.io(k); g.rotation.y = th * (1 - e); GH.sx = lerp(sx, 1, e); GH.sz = lerp(sz, 1, e); }, () => { g.rotation.y = 0; GH.sx = GH.sz = 1; });
   }
-  function stepHand(dt){ if (!GH.on) return; const g = X.hand.g, f = still ? 1 : 1 - Math.exp(-dt / .032), y1 = GH.free ? .75 : .46; GH.x += (GH.tx - GH.x) * f; GH.z += (GH.tz - GH.z) * f; GH.y += (y1 - GH.y) * (still ? 1 : 1 - Math.exp(-dt / .06)); if (Math.abs(GH.tx - GH.x) + Math.abs(GH.tz - GH.z) + Math.abs(y1 - GH.y) > .003) wake(60); const bob = still ? 0 : Math.sin(time * 3.2) * .035; g.position.set(GH.x, GH.y + bob, GH.z); const nz = v => Math.abs(v) < .04 ? .04 * (v < 0 ? -1 : 1) : v; g.scale.set(nz(GH.sx || 1), 1, nz(GH.sz || 1)); }
+  function stepHand(dt){ if (!GH.on) return; const g = X.hand.g, f = still ? 1 : 1 - Math.exp(-dt / .032), y1 = GH.free ? .75 : GH.ok ? .15 : .24; GH.x += (GH.tx - GH.x) * f; GH.z += (GH.tz - GH.z) * f; GH.y += (y1 - GH.y) * (still ? 1 : 1 - Math.exp(-dt / .06)); if (Math.abs(GH.tx - GH.x) + Math.abs(GH.tz - GH.z) + Math.abs(y1 - GH.y) > .003) wake(60); const bob = still ? 0 : Math.sin(time * 3.2) * (GH.free ? .035 : .018); g.position.set(GH.x, GH.y + bob, GH.z); const nz = v => Math.abs(v) < .04 ? .04 * (v < 0 ? -1 : 1) : v; g.scale.set(nz(GH.sx || 1), 1, nz(GH.sz || 1)); }
 
   // ---------- pictures for the market: the same bed, the same light, drawn into a corner of the canvas before the frame itself ----------
   const thumbs = new Map(), wanted = []; let onThumb = null;
-  const thumbPose = (id, o, size) => { const w = id === 'pot' ? {w: 1, h: 1} : E.BEDS[id].way[o], c = {yaw: 0, pitch: PITCH, D: 42, tx: 0, ty: 0, tz: 0, f: 1, cx: 0, cy: 0, A: {x: 0, z: 0, s: 1}}, e = [1e9, -1e9, 1e9, -1e9]; for (const a of [-1, 1]) for (const b of [-1, 1]) for (const y of [0, .5]) { const p = put(c, a * (w.w / 2 - .02), y, b * (w.h / 2 - .02)); e[0] = Math.min(e[0], p[0]); e[1] = Math.max(e[1], p[0]); e[2] = Math.min(e[2], p[1]); e[3] = Math.max(e[3], p[1]); } c.f = Math.min(size * .96 / Math.max(e[1] - e[0], 3 / c.D), size * .96 / Math.max(e[3] - e[2], 2.6 / c.D)); c.cx = size / 2 - (e[0] + e[1]) / 2 * c.f; c.cy = size / 2 - (e[2] + e[3]) / 2 * c.f; return c; };
+  const thumbPose = (id, o, size) => { const w = id === 'pot' ? {w: 1, h: 1} : E.BEDS[id].way[o], c = {yaw: 0, pitch: PITCH, D: 42, tx: 0, ty: 0, tz: 0, f: 1, cx: 0, cy: 0, A: {x: 0, z: 0, s: 1}}, e = [1e9, -1e9, 1e9, -1e9]; for (const a of [-1, 1]) for (const b of [-1, 1]) for (const y of [0, b < 0 ? .72 : .3]) { const p = put(c, a * (w.w / 2 + .1), y, b * (w.h / 2 + (b < 0 ? -.1 : .04))); e[0] = Math.min(e[0], p[0]); e[1] = Math.max(e[1], p[0]); e[2] = Math.min(e[2], p[1]); e[3] = Math.max(e[3], p[1]); } c.f = Math.min(size * .98 / Math.max(e[1] - e[0], (id === 'pot' ? 1.75 : 3) / c.D), size * .98 / Math.max(e[3] - e[2], (id === 'pot' ? 1.7 : 2.6) / c.D)); c.cx = size / 2 - (e[0] + e[1]) / 2 * c.f; c.cy = size / 2 - (e[2] + e[3]) / 2 * c.f; return c; };
   function sketch(cv, id, o, size, px){                                                    // a plain drawing until the real one is ready
     const g = cv.getContext('2d'), k = px / size, c = thumbPose(id, o, size), b = id === 'pot' ? {f: 0, hives: 0} : E.BEDS[id], w = id === 'pot' ? {w: 1, h: 1, c: [[0, 0]]} : b.way[o]; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, size, size); const P = (x, z, y = .2) => put(c, x - w.w / 2, y, z - w.h / 2), poly = (r, q0, m, col, y) => { g.fillStyle = col; g.beginPath(); [[q0 + m, r + m], [q0 + 1 - m, r + m], [q0 + 1 - m, r + 1 - m], [q0 + m, r + 1 - m]].forEach(([x, z], i) => { const p = P(x, z, y); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }); g.closePath(); g.fill(); };
     for (const [r, q0] of w.c) poly(r, q0, -.01, '#7a4c2b', 0); for (const [r, q0] of w.c) poly(r, q0, -.01, '#d7a064', .2); const has = new Set(w.c.map(p => p.join())); for (const [r, q0] of w.c) { g.fillStyle = '#4c8f3c'; g.beginPath(); const x0 = q0 + (has.has([r, q0 - 1].join()) ? -.01 : .16), x1 = q0 + 1 - (has.has([r, q0 + 1].join()) ? -.01 : .16), z0 = r + (has.has([r - 1, q0].join()) ? -.01 : .16), z1 = r + 1 - (has.has([r + 1, q0].join()) ? -.01 : .16); [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].forEach(([x, z], i) => { const p = P(x, z); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); }); g.fill(); }
@@ -2486,10 +2488,10 @@ const SFX = (() => {
   };
   MEW.forEach((o, i) => BANK['mew' + i] = {make: () => done(voice3(Object.assign({s: 30 + i, air: .1}, o)), .25, .004, .03)});
   TRILL.forEach((o, i) => BANK['trl' + i] = {make: () => done(voice3(Object.assign({s: 40 + i, air: .08}, o)), .25, .004, .03)});
-  const raw = {}, bufs = {};
+  const raw = {}, bufs = {}; let late = 0;
   const zone = (name, m) => { const z = BANK[name].z; if (!z) return name; let b = z[0]; for (const x of z) if (Math.abs(x - m) <= Math.abs(b - m)) b = x; return name + '@' + b; };
   const wave = id => { if (raw[id]) return raw[id]; const [n, m] = id.split('@'); return raw[id] = BANK[n].make(+m); };
-  function buffer(c, id){ if (bufs[id]) return bufs[id]; const a = wave(id), b = c.createBuffer(1, a.length, SR); b.getChannelData(0).set(a); delete raw[id]; return bufs[id] = b; }
+  function buffer(c, id){ if (bufs[id]) return bufs[id]; if (!raw[id]) late++; const a = wave(id), b = c.createBuffer(1, a.length, SR); b.getChannelData(0).set(a); delete raw[id]; return bufs[id] = b; }
   const every = () => { const o = []; for (const n of ['gtr', 'kal', 'bas', 'wod0', 'wod1', 'soil', 'lf0', 'lf1', 'lf2', 'lfs', 'cly0', 'cly1', 'mal', 'glp', 'bel']) for (const z of BANK[n].z || [null]) o.push(z ? n + '@' + z : n); for (const n in BANK) if (!BANK[n].z && !o.includes(n)) o.push(n); return o; };
 
   // ---------- one kit per context: buses, limiter, a small courtyard to ring in ----------
@@ -2502,10 +2504,10 @@ const SFX = (() => {
   function bend(){ if (guard) return guard; const n = 2049; guard = new Float32Array(n); for (let i = 0; i < n; i++){ const x = (i / (n - 1) * 2 - 1) * 2, v = Math.abs(x); guard[i] = Math.sign(x) * (v < .58 ? v : .58 + .28 * Math.tanh((v - .58) / .28)); } return guard; }      // the last stop: straight to .58, then bends, never past .86
   const MAKEUP = .78;                                        // undoes the gain a compressor adds by itself (measured by the test)
   const WAVES = {str: [1, .42, .3, .16, .12, .07, .05, .03], reed: [1, .62, .38, .3, .14, .15, .06, .05, .03]};
-  function kit(c, plain){
+  function kit(c, plain, later){
     const g = v => { const n = c.createGain(); n.gain.value = v; return n; }, hp = f => { const n = c.createBiquadFilter(); n.type = 'highpass'; n.frequency.value = f; return n; };
     const K = {c, fx: g(1), mus: g(1), musWet: g(1), verb: g(1), ret: g(1), master: g(1), off: false, waves: {}}, conv = c.createConvolver(), wetCut = hp(260), low = hp(60);
-    conv.buffer = courtyard(c); K.musWet.connect(K.verb); K.verb.connect(wetCut); wetCut.connect(conv); conv.connect(K.ret); K.ret.connect(K.master); K.fx.connect(K.master); K.mus.connect(K.master); K.master.connect(low);
+    if (later) setTimeout(safe(() => { conv.buffer = courtyard(c); }), 70); else conv.buffer = courtyard(c); K.musWet.connect(K.verb); K.verb.connect(wetCut); wetCut.connect(conv); conv.connect(K.ret); K.ret.connect(K.master); K.fx.connect(K.master); K.mus.connect(K.master); K.master.connect(low);
     if (plain){ low.connect(c.destination); return K; }
     const comp = c.createDynamicsCompressor(), P = {threshold: -7, knee: 6, ratio: 12, attack: .003, release: .18}; for (const k in P) comp[k].value = P[k];
     const pre = g(.5 * MAKEUP), clip = c.createWaveShaper(); clip.curve = bend(); low.connect(comp); comp.connect(pre); pre.connect(clip); clip.connect(c.destination); return K;
@@ -2583,7 +2585,7 @@ const SFX = (() => {
       S('soil', {r: j(1.12, .06), g: .22}); wood(.02, .72, .15); wood(.03, .95, .08); leaf(.05, .95, .3, {p: -p}); leaf(.17, 1.15, .17, {p});
       let m = any([60, 62]); for (let q = 0; q < k; q++){ const t = t0 + q * gap + rnd(-.004, .004), last = q === k - 1; m = climb(chordAt(V.t + t), m + 1, 1)[0]; S(i, {t, m, r: j(1, .0015), g: (.2 + .11 * q / k) * j(1, .08) * (last ? 1.15 : 1), p: p + (q % 2 ? .12 : -.12)}); if (q % 2) S('gtr', {t: t + .004, m, r: j(1, .0015), g: .11, d: .3, p}); S('lfs', {t: t - .008, r: j(1.1, .15), g: .045, p}); }
       S('bel', {t: t0 + k * gap, m: climb(chordAt(V.t + t0 + k * gap), m + 1, 1)[0], g: .055, p}); },
-    pot({w}){ const {i, p} = own2(w); clay(0, .86, .34); wood(.004, .7, .12); S('soil', {t: .05, r: j(1.35, .05), g: .2}); S('lfs', {t: .1, r: j(1), g: .12}); climb(chordAt(V.t + .2), any([67, 69, 71]), 2).forEach((m, q) => S(i, {t: .17 + q * .1, m: m + q * 0, r: j(1, .002), g: .2 + q * .05, p})); },
+    pot({w}){ const {i, p} = own2(w); clay(0, .86, .34); wood(.004, .7, .12); S('soil', {t: .05, r: j(1.35, .05), g: .2}); S('lfs', {t: .1, r: j(1), g: .12}); climb(chordAt(V.t + .2), any([67, 69, 71]), 2).forEach((m, q) => S(i, {t: .17 + q * .1, m, r: j(1, .002), g: .2 + q * .05, p})); },
     rest({n = 3}){                                           // a breath of wind, a lazy strum, and a drop of honey for each day
       const ch = chordAt(V.t + .2), k = Math.round(num(n, 3, 1, 6)); breeze(0, .35, .75, .3, [420, 1000, .4, 480, .7], .2); strum(.06, [...climb(ch, 55, 2), ...climb(ch, 63, 3)].filter((m, i, a) => a.indexOf(m) === i).sort((a, b) => a - b), .2, .05, {d: 1}); climb(ch, 72, k).forEach((m, q) => S('glp', {t: .42 + q * .11, m, r: j(1, .004), g: .15 + q * .012, p: q % 2 ? .2 : -.2})); },
     walk({n = 4}){ const k = Math.round(num(n, 4, 2, 7)), gap = Math.min(.17, .85 / k); for (let q = 0; q < k; q++){ const t = Math.max(0, q * gap + rnd(-.008, .008)), s = q % 2; clay(t, s ? 1.02 : .9, .26, {p: s ? .14 : -.14}); S('soil', {t: t + .014, r: j(s ? 1.9 : 1.75, .04), g: .24}); S('lfs', {t: t + .02, r: j(.95), g: .1}); } },      // sandals on roof tiles
@@ -2668,7 +2670,7 @@ const SFX = (() => {
     const add = (i, t, m, beats, g, x) => ev.push(Object.assign({i, t: Math.max(0, swing(t) + (R('h', i, b, t, m) - .5) * .018), m, d: beats * BEAT, g: g * (.93 + .14 * R('v', i, b, t, m))}, x));
 
     // -- the tune: the two-bar phrase this bar is in, and what is done with it this time
-    const P = PHR[s][ph], tune = P.map(x => Object.assign({}, x)), last = tune[tune.length - 1]; let who, oct = 0, how = R('how', ph), rest = false, thin = false, both = false, soft = 1;
+    const P = PHR[s][ph], tune = P.map(x => Object.assign({}, x)), last = tune[tune.length - 1]; let who, oct = 0, how = R('how', ph), rest = false, thin = false, both = false;
     if (mood === 'home'){ who = (ph + k) % 2 ? 'kal' : 'gtr'; both = ph === 3; }
     else if (mood === 'morning'){ who = (k + (ph >> 1)) % 2 ? 'gtr' : 'kal'; thin = how < .62 && ph !== 0; rest = ph !== 0 && ph !== 3 && R('rest', ph) < .42; }
     else if (mood === 'noon'){ who = [['mal', 'gtr'], ['gtr', 'mal'], ['kal', 'mal']][k % 3][ph & 1]; both = ph === 3 && k % 2 === 1; rest = k % 4 === 3 && (ph === 1 || ph === 2) && R('rest', ph) < .5; }
@@ -2687,7 +2689,7 @@ const SFX = (() => {
     const c0 = ch(0), c2 = ch(2), N = inBar(at.then.s, at.then.b, 0), split = c0 !== c2, nextUp = ph < 3 ? PHR[s][ph + 1][0] : null;
     const up = mood === 'home' || tune.some(x => x.m > 79) ? 0 : 12;      // the second instrument: along with the tune, or an octave over it
     const sings = tune.map(x => ({t: x.t, e: x.t + x.d, m: x.m + oct}));
-    for (const [n, x] of tune.entries()) if (x.t >= off && x.t < off + 4){ const t = x.t - off, m = x.m + oct, y = tune[n + 1] || nextUp, long = Math.max(1, x.d * 1.25), hold = who === 'reed' || y && Math.abs(y.m - x.m) < 3 || !fits(x.m, x.t + long < 8 ? chP(x.t + long) : N) ? x.d : long, g = (x.grace ? .55 : x.again ? .7 : 1) * arch * (t % 1 ? .92 : 1) * soft; add(who, t, m, hold, g, {lead: 1});
+    for (const [n, x] of tune.entries()) if (x.t >= off && x.t < off + 4){ const t = x.t - off, m = x.m + oct, y = tune[n + 1] || nextUp, long = Math.max(1, x.d * 1.25), hold = who === 'reed' || y && Math.abs(y.m - x.m) < 3 || !fits(x.m, x.t + long < 8 ? chP(x.t + long) : N) ? x.d : long, g = (x.grace ? .55 : x.again ? .7 : 1) * arch * (t % 1 ? .92 : 1); add(who, t, m, hold, g, {lead: 1});
       if (both && !x.grace && !x.again) add(who === 'gtr' ? 'kal' : 'gtr', t, m + up, hold, g * (mood === 'over' ? .35 : .45), {lead: 1, dbl: 1});
       if (mood === 'noon' && !both && x.d >= 1 && !x.again && R('third', b, t) < .6){ const c = [...climb(chP(x.t), 57, 14)].filter(y => m - y >= 3 && m - y <= 9).pop(); let e = .5; while (e < hold && fits(c, x.t + e < 8 ? chP(x.t + e) : N)) e += .5; if (c) add(who, t, c, Math.min(e, hold), g * .5, {lead: 1, dbl: 1}); } }
     // -- the answer from across the street, in the breath at the end of a phrase
@@ -2783,9 +2785,9 @@ const SFX = (() => {
   const session = t => { try { if (W.navigator && navigator.audioSession) navigator.audioSession.type = t; } catch (_) {} };
   const safe = f => (...a) => { try { return f(...a); } catch (_) { V = null; } };
   const liveChord = t => P && P.chord(t) || null;
-  function tick(){ if (P && ctx.state === 'running') P.fill(ctx.currentTime, ctx.currentTime + AHEAD); if (P && !P.busy()){ clearInterval(timer); timer = 0; } }
+  function tick(){ if (P && !K.off && ctx.state === 'running') P.fill(ctx.currentTime, ctx.currentTime + AHEAD); if (P && !P.busy()){ clearInterval(timer); timer = 0; } }
   function band(tau){                                        // let the player know what is wanted, and keep its clock going while it has something to do
-    const want = musOn && !K.off ? mood : null; if (!want && P.want) P.stop(tau || .22); P.want = want; if (want && ctx.state === 'running') P.fill(ctx.currentTime, ctx.currentTime + AHEAD); if ((want || P.busy()) && !timer) timer = setInterval(safe(tick), TICK);
+    const want = musOn && !K.off ? mood : null; if (!want && P.want) P.stop(tau || .22); P.want = want; if (want && ctx.state === 'running') P.live ? P.fill(ctx.currentTime, ctx.currentTime + AHEAD) : setTimeout(safe(tick), 25); if ((want || P.busy()) && !timer) timer = setInterval(safe(tick), TICK);
   }
   function warmUp(){                                         // the instruments, one at a time in the gaps, so that no tap waits for them. Needs no context
     if (warm) return; const all = every(); warm = 1; const one = safe(() => { if (!(fxOn || musOn) || hidden()){ setTimeout(one, 1500); return; } let id; while ((id = all.shift()) && (bufs[id] || raw[id])); if (id){ setTimeout(one, 30); wave(id); } }); setTimeout(one, 300);
@@ -2804,7 +2806,7 @@ const SFX = (() => {
     if (held || paused || hidden() || !(W.AudioContext || W.webkitAudioContext)) return;
     if (!ctx || ctx.state === 'closed'){
       session('ambient');                                    // mixes with the player's own music and obeys the silent switch
-      ctx = new (W.AudioContext || W.webkitAudioContext)(); K = kit(ctx); P = player(K, Math.floor(Math.random() * 1e6)); fxv.clear(); clearInterval(timer); timer = 0;
+      ctx = new (W.AudioContext || W.webkitAudioContext)(); K = kit(ctx, false, true); P = player(K, Math.floor(Math.random() * 1e6)); fxv.clear(); clearInterval(timer); timer = 0;
       const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start(0);      // older iPhones want a sound inside the tap
       ctx.onstatechange = safe(() => { if (ctx.state === 'running') K.off ? quiet(ctx.suspend()) : band(); else if (!K.off && ctx.state !== 'closed') quiet(ctx.resume()); });      // a quick hold and release can finish out of order
     }
@@ -2845,7 +2847,7 @@ const SFX = (() => {
     } catch (_) { V = null; return Promise.resolve(none()); }
   }
   const nodes = s => { let n = 0; for (const v of s) n += v.n.length; return n; };
-  const stats = () => ({state: ctx ? ctx.state : 'none', held, paused, mood, playing: P && P.live ? P.live.mood : null, at: P ? P.at() : '', bars: P ? P.bars : 0, fx: fxv.size, music: P ? P.count(s => s.size) : 0, nodes: nodes(fxv) + (P ? P.count(nodes) : 0), timer: !!timer});
+  const stats = () => ({state: ctx ? ctx.state : 'none', held, paused, mood, playing: P && P.live ? P.live.mood : null, at: P ? P.at() : '', bars: P ? P.bars : 0, fx: fxv.size, music: P ? P.count(s => s.size) : 0, nodes: nodes(fxv) + (P ? P.count(nodes) : 0), timer: !!timer, late});
   return {names, moods: Object.keys(MOOD), init: safe(init), unlock: safe(unlock), play: safe(play), music: safe(music), on: safe(on), musicOn: safe(musicOn), hold: safe(hold), pause: safe(pause),
     render, stats, score, bank: id => own(BANK, String(id).split('@')[0]) ? BANK[id.split('@')[0]].make(+id.split('@')[1]) : null, banks: every, tunes: {PHR, BAR, ORDER}, beat: BEAT};
 })();
@@ -2866,6 +2868,8 @@ const list = (a,and='and') => a.length<2?a.join(''):a.slice(0,-1).join(', ')+' '
 const cap = s => s[0].toUpperCase()+s.slice(1), q_ = k => `“${WISH[k].name}”`;
 const len = t => t.replace(/<[^>]+>/g,'').replace(/&[a-z#0-9]+;/g,'x').length;
 const L = (i,t) => ({i,t}), cut = l => l.filter(x=>x&&x.t).slice(0,MAX);
+// at most 6 lines, in the order they are given. When there are more, the ones with the highest number are left out
+const trim = l => { l=l.filter(x=>x&&x[1]&&x[1].t); while(l.length>MAX){ let k=0; l.forEach((x,i)=>{ if(x[0]>=l[k][0]) k=i; }); l.splice(k,1); } return l.map(x=>x[1]); };
 // two sentences on one line when they fit, on two when they don't
 const fit = (i,a,b,i2) => !b?[L(i,a)]:!a?[L(i2||i,b)]:len(a+' '+b)<=LONG?[L(i,a+' '+b)]:[L(i,a),L(i2||i,b)];
 // 2 honey make 1 point. An odd amount is worth one point more or less, depending on what else is in the pot
@@ -2919,26 +2923,25 @@ const granted = (X,w) => X.fx.filter(f=>f.k==='wish'&&f.w===w).map(f=>L('wish',`
 function hiveText(b,n){ return !b.hives?'':n===1?`Its ${pl(b.hives,'hive')} ${b.hives===1?'brings':'bring'} ${b.hives} honey at the last harvest: ${pts(b.hives)}.`:`Its ${pl(b.hives,'hive')} ${b.hives===1?'brings':'bring'} ${b.hives} honey at each of ${n} harvests to come: ${b.hives*n} honey, ${pts(b.hives*n)}.`; }
 // why it doesn't fit there
 function blocked(S,w,id,at){ const G=geo(S.roof), g=S.P[w].grid, l=E.cellsAt(id,at.o,at.c); if(!l||l.some(c=>!G.open[c]&&!G.solid.includes(c))) return 'It doesn’t fit there: part of it is over the edge.'; if(l.some(c=>G.solid.includes(c))) return `It doesn’t fit there: the ${THING[S.roof]||'chimney'} is in the way.`; const n=l.filter(c=>g[c]).length; return `It doesn’t fit there: ${pl(n,'square')} ${n===1?'is':'are'} planted already.`; }
+// Only about two lines show on a phone without scrolling, so what decides the choice comes first: going again or something on the way, then the hives, then holes and wishes. The cost is last: the page shows it anyway.
 function bed(S,w,i,place,ctx){
   const id=i>=0&&i<S.ring.length?E.stall(S,i):null; if(id==null) return [L('cat','There’s no bed there.')]; if(S.over) return [L('day','The summer is over, so nobody plants any more.')];
-  const b=BEDS[id], p=S.P[w], a=who(ctx,w), o=who(ctx,opp(w)), D=last(S), now=S.cur===w&&!S.pots, far=E.needsTreat(i), out=[]; let ok=true; const no=(i,t)=>{ ok=false; out.push(L(i,t)); };
+  const b=BEDS[id], p=S.P[w], a=who(ctx,w), o=who(ctx,opp(w)), D=last(S), now=S.cur===w&&!S.pots, far=E.needsTreat(i), cover=`It covers ${b.size} squares`; let no=null;
   if(p.day>=D) return [L('day',`${a.N}${a.are} on the last day, so ${a.n} ${a.v('plant')} no more beds.`)];
-  if(S.cur!==w) out.push(L('cat',`It’s ${o.your} turn now, so this bed may be gone later.`)); else if(S.pots) out.push(L('pot',`${a.N} ${a.v('place')} the flower pot first.`));
-  // can't be done: the reason comes first
-  if(i>=RULE.reach+RULE.more) no('cat','It’s too far away: the cat doesn’t go there, not even for a treat.');
-  else if(far&&!p.treats) no('treat',`The cat only goes this far for a treat, and ${a.n} ${a.have} none.`);
-  if(ok&&b.cost>p.honey){ no('honey',`It costs ${b.cost} honey, and ${a.n} ${a.have} ${p.honey}: ${b.cost-p.honey} too few.`); if(now){ const to=E.restTo(S,w), y=way(S,w,to,p.hives,E.bare(S,w)), n=p.honey+to-p.day+y.honey; out.push(L('honey',`Resting now would bring ${a.n} to ${n} honey${n<b.cost?', still too few':''}.`)); } }
-  else if(ok&&place&&!E.fits(S,w,id,place.o,place.c)) no('bare',blocked(S,w,id,place)); else if(ok&&!place&&!E.anySpot(S,w,id)) no('bare',`There’s no room for it on ${a.your} roof, however it lies.`);
-  // what it is worth and where it leads. With a place: what that place does comes first, then what the bed does anywhere
-  const to=Math.min(D,p.day+b.days), bare0=E.bare(S,w), y=way(S,w,to,p.hives+b.hives,bare0-b.size), left=p.honey-b.cost, X=ok&&now&&place?E.apply(S,{t:'bed',i,o:place.o,c:place.c},true):null, cover=`It covers ${b.size} squares`;
-  if(X){ const g=gaps(S,X,w), n=bare0-b.size; out.push(...granted(X,w),L('bare',!g?`${cover}. ${n} ${n===1?'stays':'stay'} bare, in ${pl(E.patches(X,w).length,'patch','patches')}.`:len(cover+'. '+g)<=LONG?cover+'. '+g:g)); }
-  if(ok) out.push(far?L('treat',`It costs ${b.cost} honey and 1 treat: ${a.n} ${a.v('keep')} ${left||'no'} honey and ${p.treats>1?pl(p.treats-1,'treat'):'no treats'}.${b.hives?'':' It has no hives.'}`):L('honey',`It costs ${b.cost} honey${b.hives?'':' and has no hives'}. ${a.N} ${a.have} ${p.honey}, so ${left||'nothing'} ${left>1?'are':'is'} left.`));
-  const free=b.days-(to-p.day), go=free?`It takes ${pl(b.days,'day')}, but only ${to-p.day===1?'1 is':to-p.day+' are'} left. The other ${free===1?'1 costs':free+' cost'} nothing.`:`It takes ${pl(b.days,'day')}, to day ${to}.`, hive=b.hives?L('hive',hiveText(b,E.harvests(S,p.day,D))):null;
-  if(!ok||!now) return cut([...out,hive,L('day',go),L('bare',cover+'.')]);
-  const next=!X||X.pots?after(S,w,to):X.over?'over':X.cur; out.push(...fit('day',go,turnText(S,w,to,next,X?X.pots:y.pots,ctx)),hive,X?L('wish',wishText(S,X,w)):null,L(wayIcon(y),wayText(y,`a flower pot ${a.n} ${a.v('have','has')} no room for`)));
-  if(!X) out.push(L('bare',`${cover}: ${pl(b.size*RULE.bare,'point')} less to lose at the end.`));
-  if(next!=='over'&&next!==w){ let Y=X; if(!Y){ const at=(S.cat+i)%S.ring.length, ring=S.ring.filter(x=>x!==id); Y=Object.assign({},S,{ring,cat:ring.length?at%ring.length:0}); } out.push(L('cat',choiceText(Y,next,ctx))); }
-  return cut(out); }
+  const to=Math.min(D,p.day+b.days), free=b.days-(to-p.day), go=free?`It takes ${pl(b.days,'day')}, but only ${to-p.day===1?'1 is':to-p.day+' are'} left. The other ${free===1?'1 costs':free+' cost'} nothing.`:`It takes ${pl(b.days,'day')}, to day ${to}.`, hive=b.hives?L('hive',hiveText(b,E.harvests(S,p.day,D))):null;
+  // what's missing, if it can't be done
+  if(i>=RULE.reach+RULE.more) no=L('cat','It’s too far away: the cat doesn’t go there, not even for a treat.');
+  else if(far&&!p.treats) no=L('treat',`${a.N} ${a.v('need')} a treat for the cat to go that far, and ${a.n} ${a.have} none.`);
+  else if(b.cost>p.honey) no=L('honey',`${a.N}${a.are} ${b.cost-p.honey} honey short: it costs ${b.cost}, and ${a.n} ${a.have} ${p.honey}.`);
+  else if(place&&!E.fits(S,w,id,place.o,place.c)) no=L('bare',blocked(S,w,id,place)); else if(!place&&!E.anySpot(S,w,id)) no=L('bare',`There’s no room for it on ${a.your} roof, however it lies.`);
+  if(no||!now){ let more=null; if(no&&no.i==='honey'&&now){ const t=E.restTo(S,w), n=p.honey+t-p.day+way(S,w,t,p.hives,E.bare(S,w)).honey; more=L('honey',`Resting now would bring ${a.n} to ${n} honey${n<b.cost?', still too few':''}.`); }
+    return cut([no,S.cur!==w?L('cat',`It’s ${o.your} turn now, so this bed may be gone later.`):S.pots?L('pot',`${a.N} ${a.v('place')} the flower pot first.`):null,more,hive,L('day',go),L('bare',cover+'.')]); }
+  const bare0=E.bare(S,w), n=bare0-b.size, left=p.honey-b.cost, y=way(S,w,to,p.hives+b.hives,n), X=place?E.apply(S,{t:'bed',i,o:place.o,c:place.c},true):null, next=!X||X.pots?after(S,w,to):X.over?'over':X.cur, again=next!==opp(w)||free>0||to>=D, hole=X?gaps(S,X,w):'';
+  const turn=turnText(S,w,to,next,X?X.pots:y.pots,ctx), days=(len(go+' '+turn)<=LONG?[L('day',go+' '+turn)]:[L('day',turn),L('day',go)]).map((x,k)=>[k?3:1,x]);
+  let Y=X; if(!Y){ const at=(S.cat+i)%S.ring.length, ring=S.ring.filter(x=>x!==id); Y=Object.assign({},S,{ring,cat:ring.length?at%ring.length:0}); }
+  return trim([...(again?days:[]),[2,L(wayIcon(y),wayText(y,`a flower pot ${a.n} ${a.v('have','has')} no room for`))],[2,hive],...(X?granted(X,w).map(x=>[1,x]):[]),[2,L('bare',hole&&(len(cover+'. '+hole)<=LONG?cover+'. '+hole:hole))],X?[5,L('wish',wishText(S,X,w))]:null,...(again?[]:days),
+    next===opp(w)?[4,L('cat',choiceText(Y,next,ctx))]:null,hole?null:[6,L('bare',X?`${cover}. ${n} ${n===1?'stays':'stay'} bare, in ${pl(E.patches(X,w).length,'patch','patches')}.`:`${cover}: ${pl(b.size*RULE.bare,'point')} less to lose at the end.`)],
+    [7,far?L('treat',`It costs ${b.cost} honey and 1 treat: ${a.n} ${a.v('keep')} ${left||'no'} honey and ${p.treats>1?pl(p.treats-1,'treat'):'no treats'}.${b.hives?'':' It has no hives.'}`):L('honey',`It costs ${b.cost} honey${b.hives?'':' and has no hives'}. ${a.N} ${a.have} ${p.honey}, so ${left||'nothing'} ${left>1?'are':'is'} left.`)]]); }
 
 // ---------- resting ----------
 function rest(S,w,ctx){
@@ -2953,35 +2956,36 @@ function rest(S,w,ctx){
     L('bare',`Nothing gets planted: ${pl(E.bare(S,w),'square')} ${E.bare(S,w)===1?'stays':'stay'} bare.`)]); }
 
 // ---------- wishes ----------
+// what to do for it, in plain words, and then what exactly counts
 const RULES = {
-  lawn:   (G,m)=>{ const n=Math.sqrt(m); return [`A planted square of ${n} by ${n}, anywhere on the roof. Flower pots count too.`]; },
-  rows:   (G,m)=>[`${m} full rows, counted from left to right. Flower pots count too.`,'Gaps in the roof don’t matter. Only bare squares keep a row from being full.'],
-  corners:(G,m)=>[`All ${m} corners of the roof have to be planted. Flower pots count too.`,'A corner has no roof on two sides that meet.'],
-  chimney:(G,m)=>[`All ${m} squares around the ${THING[G.id]||'chimney'}, also at its corners. Flower pots count.`],
-  meadow: (G,m)=>[`${m} squares of the same flower, all joined side by side.`,'Touching at a corner isn’t enough, and flower pots don’t count.'],
-  hum:    (G,m)=>[`${m} hives on one roof. They’re the small houses on the beds.`],
-  mixed:  (G,m)=>[`${m} beds that each touch beds of all 3 other flowers.`,'Side by side counts, touching at a corner doesn’t. Flower pots don’t count.'],
+  lawn:   (G,m)=>{ const n=Math.sqrt(m); return [`Plant a square of ${n} by ${n} anywhere on the roof, with nothing bare inside it.`,'Flower pots count too.']; },
+  rows:   (G,m)=>[`Plant ${m} whole rows, from one edge of the roof to the other.`,'A row runs from left to right. Gaps in it don’t matter, and flower pots count too.'],
+  corners:(G,m)=>[`Plant all ${m} corners of the roof.`,'A corner is a square with no roof on two sides that meet. Flower pots count too.'],
+  chimney:(G,m)=>[`Plant all ${m} squares around the ${THING[G.id]||'chimney'}, also the ones at its corners.`,'Flower pots count too.'],
+  meadow: (G,m)=>[`Join ${m} squares of the same flower, side by side.`,'Touching only at a corner isn’t enough, and flower pots don’t count.'],
+  hum:    (G,m)=>[`Get ${m} hives onto one roof. They’re the small houses on some beds.`,'Each hive also brings 1 honey at every harvest.'],
+  mixed:  (G,m)=>[`Plant ${m} beds that each touch all 3 other flowers.`,'They have to touch side by side, not only at a corner. Flower pots don’t count.'],
 };
 const HAVE = {lawn:(a,b,x)=>`${x.Your} best place for it has ${a} of ${b} squares planted.`,rows:(a,b,x)=>`${x.N} ${x.have} ${a} of the ${b} rows.`,corners:(a,b,x)=>`${x.N} ${x.have} ${a} of the ${b} corners.`,chimney:(a,b,x)=>`${x.N} ${x.have} planted ${a} of the ${b} squares.`,
   meadow:(a,b,x)=>`${x.Your} biggest meadow has ${a} of the ${b} squares.`,hum:(a,b,x)=>`${x.N} ${x.have} ${a} of the ${b} hives.`,mixed:(a,b,x)=>`${x.N} ${x.have} ${a} of the ${b} beds.`};
 // what is closest to being finished
 function nearest(S,w,k){ const G=geo(S.roof), g=S.P[w].grid; if(k!=='rows') return ''; const l=G.rows.map(r=>r.filter(c=>!g[c]).length).filter(n=>n).sort((a,b)=>a-b); return l.length?`The fullest open row needs ${l[0]} more ${l[0]===1?'square':'squares'}.`:''; }
 function wish(S,w,k,ctx){
-  const q=S.wishes.find(x=>x.k===k), G=geo(S.roof), a=who(ctx,w), b=who(ctx,opp(w)), o=opp(w), [n,m]=WISH[k].now(S.P[w],G), [n2]=WISH[k].now(S.P[o],G), rules=RULES[k](G,m).map(t=>L('wish',t));
-  if(!q) return cut([L('wish','This wish isn’t in this game.'),...rules]); const got=x=>q.by.indexOf(x), A=got(w), B=got(o), [P1,P2]=RULE.wish;
-  return cut([A>=0?L('wish',`${a.N} granted it${A?' second':q.by.length?' first':''}: ${pl(RULE.wish[A],'point')}.`):L('wish',HAVE[k](n,m,a)),
-    A>=0?null:B>=0?L('wish',`${b.N} granted it first. ${S.over?'':`${a.N} can still get ${pl(P2,'point')}.`}`.trim()):S.over?null:L('wish',`The first to grant it gets ${pl(P1,'point')}. The other can still get ${P2}.`),
-    ...rules.slice(0,A>=0&&B<0&&!S.over?1:2),B>=0?(A>=0?L('wish',`${b.N} granted it${B?' second':' first'}: ${pl(RULE.wish[B],'point')}.`):null):L('wish',HAVE[k](n2,m,b)),A>=0&&B<0&&!S.over?L('wish',`${b.N} can still get ${pl(P2,'point')} for it.`):null,A<0&&!S.over?L('wish',nearest(S,w,k)):null]); }
+  const q=S.wishes.find(x=>x.k===k), G=geo(S.roof), a=who(ctx,w), b=who(ctx,opp(w)), o=opp(w), [n,m]=WISH[k].now(S.P[w],G), [n2]=WISH[k].now(S.P[o],G), [todo,exact]=RULES[k](G,m).map(t=>L('wish',t)), [P1,P2]=RULE.wish;
+  if(!q) return [todo,exact,L('wish','This wish isn’t in this game.')]; const A=q.by.indexOf(w), B=q.by.indexOf(o), did=(x,i)=>L('wish',`${x.N} granted it ${i?'second':'first'}: ${pl(RULE.wish[i],'point')}.`), left=x=>L('wish',`${x.N} can still get ${pl(P2,'point')} for it.`);
+  return cut([todo,A>=0?did(a,A):L('wish',HAVE[k](n,m,a)),B>=0?did(b,B):L('wish',HAVE[k](n2,m,b)),S.over?null:A>=0&&B>=0?null:A>=0?left(b):B>=0?left(a):L('wish',`The first to grant it gets ${pl(P1,'point')}. The other can still get ${P2}.`),A<0&&!S.over?L('wish',nearest(S,w,k)):null,exact]); }
 
 // ---------- a day on the calendar ----------
 const WHAT = {pot:'It fills 1 square, and it has to be placed at once.',jar:`${RULE.jar} honey are ${pts(RULE.jar)}.`,treat:'With a treat the cat goes further.'};
 function day(S,d,ctx){
-  const D=last(S), out=[], g=S.gifts.find(x=>x.day===d), P=(ctx&&ctx.me==='B'?['B','A']:['A','B']), A=P.map(w=>who(ctx,w)); d=Math.max(0,Math.min(D,Math.round(+d)||0));
-  if(d===D) out.push(L('day',`Day ${D}, the last one. When ${both(ctx)} here, the points are counted.`)); if(d===0) out.push(L('day',`The first day of summer. This is where ${ctx&&ctx.both?'both':'you both'} start.`));
-  if(d&&d%RULE.week===0) out.push(...(S.P.A.day>=d&&S.P.B.day>=d?[L('hive',`Harvest, 1 honey for each hive. Both of ${ctx&&ctx.both?'them':'you'} have had it.`)]:P.map((w,i)=>{ const p=S.P[w], x=A[i]; return p.day>=d?null:L('hive',`Harvest: ${x.n} ${x.v('get')} ${p.hives} honey here, with ${pl(p.hives,'hive')} so far.`); })));
-  if(g){ const x=g.by&&who(ctx,g.by); out.push(g.by?L(g.k==='jar'?'honey':g.k,`${x.N} met the visitor here and got ${gift({k:g.k})}.`):L(g.k==='jar'?'honey':g.k,`A visitor waits here with ${gift({k:g.k})}. The first to come this far gets it.`)); if(!g.by) out.push(L(g.k==='jar'?'honey':g.k,WHAT[g.k])); }
+  d=Math.max(0,Math.min(last(S),Math.round(+d)||0)); const D=last(S), out=[], g=S.gifts.find(x=>x.day===d), P=ctx&&ctx.me==='B'?['B','A']:['A','B'], A=P.map(w=>who(ctx,w)), two=ctx&&ctx.both, crop=d>0&&d%RULE.week===0, icon=g&&(g.k==='jar'?'honey':g.k), met=g&&g.by&&L(icon,`${who(ctx,g.by).N} met the visitor here and got ${GIFT[g.k]}.`);
+  // over and done with: one line
+  if(S.over||S.P.A.day>d&&S.P.B.day>d) return [met||(crop?L('hive',`Harvest. Both${two?'':' of you'} have had it.`):L('day',d?`Day ${d}. Nothing special happened here.`:`The first day of summer, where ${two?'both':'you both'} started.`))];
+  if(d===D) out.push(L('day',`Day ${D}, the last one. When ${both(ctx)} here, the points are counted.`)); if(d===0) out.push(L('day',`The first day of summer. This is where ${two?'both':'you both'} start.`));
+  if(crop) out.push(...(S.P.A.day>=d&&S.P.B.day>=d?[L('hive',`Harvest. Both${two?'':' of you'} have had it.`)]:P.map((w,i)=>{ const p=S.P[w], x=A[i]; return L('hive',p.day>=d?`Harvest: ${x.n} ${x.have} had it.`:`Harvest: ${x.n} ${x.v('get')} ${p.hives} honey here, with ${pl(p.hives,'hive')} so far.`); })));
+  if(g) out.push(...(met?[met]:[L(icon,`A visitor waits here with ${GIFT[g.k]}. The first to come this far gets it.`),L(icon,WHAT[g.k])]));
   if(!out.length) out.push(L('day',`Day ${d}. Nothing special happens here.`));
-  out.push(...P.map((w,i)=>{ const x=A[i], n=d-S.P[w].day; return L('day',n>0?`${x.N}${x.are} ${pl(n,'day')} away from it.`:n===0?`${x.N}${x.are} here now.`:`${x.N} ${x.have} been past it.`); }).filter(()=>!S.over));
+  out.push(...P.map((w,i)=>{ const x=A[i], n=d-S.P[w].day; return n>0?L('day',`${x.N}${x.are} ${pl(n,'day')} away from it.`):n===0?L('day',`${x.N}${x.are} here now.`):null; }));
   return cut(out); }
 
 // ---------- a flower pot ----------

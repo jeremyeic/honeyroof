@@ -1,5 +1,5 @@
 """Pictures of the 3D scene. Run: ../games-ios/.venv/bin/python tests/world_shots.py [sizes] [states] [--out DIR] [--gfx auto|high|low] [--bare]
-sizes: 390,360,466,951,844,834,1376 or all. States: names from tests/world.html, name@B or name@both for the other looks, home, ghost, bad, marks.
+sizes: 390,360,466,951,844,834,1376 or all. States: names from tests/world.html, name@B or name@both for the other looks, home (in the title page's free space), ghost, bad, marks.
 The app icon: tests/world_shots.py --icon src/icon.png"""
 import functools, http.server, io, os, sys, threading
 from playwright.sync_api import sync_playwright
@@ -17,7 +17,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT)); port = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-SHOW = """async s => { const [n, who] = s.split('@'); W.ghost(null); W.mark([]); if (n === 'home') { W.home(true); await until(() => !W._t.jobs); W._t.setTime(30); return; }
+SHOW = """async s => { const [n, who] = s.split('@'); W.ghost(null); W.mark([]); if (n === 'home') { W.frame(TITLE()); W.home(true); await until(() => !W._t.jobs); W._t.setTime(30); return; }
   if (n === 'ghost' || n === 'bad') { await show('mid', who || 'A'); const S = stateAt('a', .5), ok = n === 'ghost'; let g = null; for (const id of [21, 25, 19, 13, 5, 3]) { const w = who || 'A', l = EN.spots(S, w, id); if (l.length) { g = {w, id, ...l[Math.floor(l.length / 2)], ok: true}; break; } } if (!ok) g = {...g, c: 20, ok: false}; W.ghost(g); return; }
   if (n === 'marks') { await show('mid', who || 'A'); const S = stateAt('a', .5), b = EN.patches(S, 'A'), G = EN.geo('a'); W.mark([{w: 'A', cells: (b[0] || []).slice(0, 5), k: 'hint'}, {w: 'A', cells: G.cells.filter(c => S.P.A.grid[c]).slice(0, 12), k: 'wish'}, {w: 'B', cells: EN.patches(S, 'B')[0].slice(0, 6), k: 'good'}]); return; }
   await show(n, who || 'A'); W._t.setTime(30); }"""
