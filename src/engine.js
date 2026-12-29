@@ -6,7 +6,7 @@ const W = 9, H = 9, N = W*H, LOGMAX = 200;
 const opp = s => s==='A'?'B':'A';
 const clone = o => JSON.parse(JSON.stringify(o));
 // The numbers of the game, in one place. They are frozen once released: every device replays a game from its moves.
-const RULE = {honey:6, treats:2, reach:3, more:3, week:6, bare:1, patch:2, wish:[5,2], treat:1, jar:4, point:2};
+const RULE = {honey:6, second:1, treats:2, reach:3, more:3, week:6, bare:1, patch:2, wish:[5,2], treat:1, jar:4, point:2};
 const FLOWERS = ['poppy','lavender','marigold','daisy'];
 
 // ---------- the roofs. '.' can be planted, '#' is something standing on the roof, a space is no roof at all ----------
@@ -38,38 +38,38 @@ function geo(id){
 // ---------- the beds: every shape of two to five squares once, and twelve of six ----------
 // [shape, flower, honey, days, hives]
 const BEDS = [
-  ['xx',0,2,1,0],
+  ['xx',0,2,2,0],
   ['xxx',1,1,3,0],
-  ['xx/x.',2,3,1,0],
+  ['xx/x.',2,4,1,0],
   ['xxxx',3,3,4,1],
-  ['xxx/x..',1,4,1,0],
+  ['xxx/x..',1,4,2,0],
   ['xxx/.x.',0,4,3,1],
-  ['xx/xx',3,1,4,0],
+  ['xx/xx',3,2,3,0],
   ['xx./.xx',2,6,1,1],
-  ['xxxxx',0,3,3,0],
-  ['xxxx/x...',1,5,3,1],
-  ['xxxx/.x..',2,4,2,0],
+  ['xxxxx',0,2,3,0],
+  ['xxxx/x...',1,6,2,1],
+  ['xxxx/.x..',2,3,2,0],
   ['xxx/xx.',3,5,7,2],
-  ['xxx/x.x',1,6,2,1],
+  ['xxx/x.x',1,6,1,1],
   ['xxx/x../x..',0,5,6,2],
-  ['xxx/.x./.x.',3,5,3,1],
-  ['xxx./..xx',2,4,2,0],
+  ['xxx/.x./.x.',3,4,2,1],
+  ['xxx./..xx',2,3,2,0],
   ['xx./.xx/.x.',0,2,6,1],
-  ['xx./.xx/..x',1,9,2,2],
-  ['xx./.x./.xx',2,3,3,0],
-  ['.x./xxx/.x.',3,8,3,2],
+  ['xx./.xx/..x',1,7,1,2],
+  ['xx./.x./.xx',2,2,2,0],
+  ['.x./xxx/.x.',3,6,2,2],
   ['xxxxx/x....',1,5,4,1],
   ['xxxx/xx..',0,5,7,2],
-  ['xxxx/.xx.',3,8,2,1],
-  ['xxx/xxx',2,6,7,2],
-  ['xxx/xx./x..',0,5,2,0],
-  ['xxx/xx./.x.',1,9,6,3],
-  ['xxx./.xxx',2,4,6,1],
-  ['xxx./..x./..xx',3,10,2,2],
-  ['xx./xxx/.x.',1,3,4,0],
-  ['xx./xxx/..x',0,8,4,2],
-  ['xx./.xx/xx.',3,3,3,0],
-  ['.x../xxxx/..x.',2,7,7,3],
+  ['xxxx/.xx.',3,7,1,1],
+  ['xxx/xxx',2,6,6,2],
+  ['xxx/xx./x..',0,4,1,0],
+  ['xxx/xx./.x.',1,7,5,3],
+  ['xxx./.xxx',2,3,6,1],
+  ['xxx./..x./..xx',3,7,2,2],
+  ['xx./xxx/.x.',1,1,3,0],
+  ['xx./xxx/..x',0,7,3,2],
+  ['xx./.xx/xx.',3,2,2,0],
+  ['.x../xxxx/..x.',2,6,7,3],
 ].map(([s,f,cost,days,hives],id)=>{ const at=[]; s.split('/').forEach((row,r)=>[...row].forEach((ch,k)=>{ if(ch==='x') at.push([r,k]); })); return {id,s,f,cost,days,hives,at,size:at.length}; });
 // The ways a bed can lie: 0 to 3 are quarter turns, 4 to 7 the same turned over. Each is a list of squares from its own top left corner.
 for(const b of BEDS){ b.way=[]; b.uniq=[]; const seen={};
@@ -87,11 +87,11 @@ const shuffle = (l,d) => { l=l.slice(); for(let i=l.length-1;i>0;i--){ const j=d
 const count=(l,f)=>{ let n=0; for(const x of l) if(f(x)) n++; return n; };
 const WISH = {
   lawn:   {name:'Room for a picnic', on:G=>G.lawn.length>1, now:(p,G)=>{ let m=0; for(const s of G.lawn) m=Math.max(m,count(s,c=>p.grid[c])); return [m,G.lawn[0].length]; }},
-  rows:   {name:'Long rows',         on:()=>true,  now:(p,G)=>[count(G.rows,l=>l.every(c=>p.grid[c])),3]},
+  rows:   {name:'Long rows',         on:()=>true,  now:(p,G)=>[count(G.rows,l=>l.every(c=>p.grid[c])),G.R.small?4:6]},
   corners:{name:'Every corner',      on:G=>G.corners.length>3, now:(p,G)=>[count(G.corners,c=>p.grid[c]),G.corners.length]},
   chimney:{name:'Warm bricks',       on:G=>G.around.length>=7&&G.around.length<=16, now:(p,G)=>[count(G.around,c=>p.grid[c]),G.around.length]},
-  meadow: {name:'One big meadow',    on:()=>true,  now:(p,G)=>[biggest(p,G),G.R.small?9:14]},
-  hum:    {name:'A roof that hums',  on:()=>true,  now:(p,G)=>[p.hives,G.R.small?4:7]},
+  meadow: {name:'One big meadow',    on:()=>true,  now:(p,G)=>[biggest(p,G),G.R.small?12:20]},
+  hum:    {name:'A roof that hums',  on:()=>true,  now:(p,G)=>[p.hives,G.R.small?6:12]},
   mixed:  {name:'A bit of everything',on:()=>true, now:(p,G)=>[mixed(p,G),G.R.small?2:3]},
 };
 const WISHES = Object.keys(WISH);
@@ -107,8 +107,8 @@ const flowerAt=(p,c)=>{ const g=p.grid[c]; return g>0&&g<100?BEDS[p.beds[g-1].id
 function newGame({gid,roof,x}){
   const G=geo(roof), d=dice(seedOf('honeyroof:'+gid)), first=d(2)?'A':'B', small=!!G.R.small, ring=shuffle(RING(small),d);
   const pool=shuffle(WISHES.filter(k=>WISH[k].on(G)),d), kinds=shuffle(small?['pot','pot','pot','jar']:['pot','pot','pot','pot','jar','treat'],d), start=small?9:15;
-  const P=()=>({day:0,honey:RULE.honey,hives:0,treats:RULE.treats,grid:Array(N).fill(0),beds:[],pots:[],got:[]});
-  return {roof:G.id,x:x||0,ring,cat:0,first,cur:first,last:null,P:{A:P(),B:P()},gifts:kinds.map((k,i)=>({day:start+i*RULE.week,k,by:null})),wishes:x&1?[]:pool.slice(0,2).map(k=>({k,by:[]})),pots:0,n:0,end:null,over:null,by:null,v:0,fx:[],log:[]};
+  const P=w=>({day:0,honey:RULE.honey+(w===first?0:RULE.second),hives:0,treats:RULE.treats,grid:Array(N).fill(0),beds:[],pots:[],got:[]});
+  return {roof:G.id,x:x||0,ring,cat:0,first,cur:first,last:null,P:{A:P('A'),B:P('B')},gifts:kinds.map((k,i)=>({day:start+i*RULE.week,k,by:null})),wishes:x&1?[]:pool.slice(0,2).map(k=>({k,by:[]})),pots:0,n:0,end:null,over:null,by:null,v:0,fx:[],log:[]};
 }
 const copyP=p=>({day:p.day,honey:p.honey,hives:p.hives,treats:p.treats,grid:p.grid.slice(),beds:p.beds.slice(),pots:p.pots.slice(),got:p.got.slice()});
 const copy=(S,quiet)=>Object.assign({},S,{ring:S.ring.slice(),P:{A:copyP(S.P.A),B:copyP(S.P.B)},gifts:S.gifts.map(g=>({...g})),wishes:S.wishes.map(w=>({k:w.k,by:w.by.slice()})),log:quiet||!S.log?null:S.log.slice(),fx:[]});

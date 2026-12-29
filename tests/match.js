@@ -1,0 +1,4 @@
+// two versions of the computer's judgement against each other, both seats on every deal. X (changes to T), D1,K1,D2,K2, PAIRS, SEED, ROOFS from the head
+{ const T2=Object.assign({},AI.T,X); let win=0,n=0,diff=0,sq=0,bareX=0,bareB=0,sumX=0,sumB=0; const t0=Date.now();
+for(let g=0;g<PAIRS;g++){ const roof=ROOFS[g%ROOFS.length]; for(const me of 'AB'){ let S=E.newGame({gid:'match'+SEED+g,roof}); while(!S.over){ const x=S.cur===me; S=E.apply(S,(x?AI.rank(S,D1,K1,T2):AI.rank(S,D2,K2))[0].a,true); } const a=S.over[me], b=S.over[E.opp(me)]; n++; win+=S.over.win===me; const d=a.sum-b.sum; diff+=d; sq+=d*d; bareX+=a.bare; bareB+=b.bare; sumX+=a.sum; sumB+=b.sum; } }
+const m=diff/n, se=Math.sqrt((sq/n-m*m)/n); print(JSON.stringify({x:X,win:+(100*win/n).toFixed(1),by:+m.toFixed(2),se:+se.toFixed(2),bare:[+(bareX/n).toFixed(1),+(bareB/n).toFixed(1)],sum:[+(sumX/n).toFixed(1),+(sumB/n).toFixed(1)],ms:Math.round((Date.now()-t0)/n)})); }

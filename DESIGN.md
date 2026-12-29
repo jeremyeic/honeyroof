@@ -9,7 +9,7 @@ wording or theme of any published game (nothing about quilts, cloth, sewing or b
 places or look, nor any existing tune. Don't look such things up.
 
 ## The rules in short
-- Each player has the same roof (8 roofs with their own outline, some with chimneys or a dome in the way) and starts with 6 honey, 2 cat treats.
+- Each player has the same roof (8 roofs with their own outline, some with chimneys or a dome in the way) and starts with 6 honey, 2 cat treats. Whoever starts second gets 1 honey more (measured: the first player then wins about 45 to 50% of games between equals).
 - **The market:** beds lie in a ring round the fountain. The market cat sits in it. On your turn take one of the next **3** beds; with a **treat** the cat
   goes further and you may take one of the 3 after those. The cat then sits where that bed was. Pay its **honey**, plant it (turn it, flip it, anywhere it fits), go on its **days**.
 - Or **rest in the sun**: go to the day after your neighbour's and get 1 honey a day.
@@ -63,6 +63,17 @@ A square is a number `c = row*9 + column` (E.W = 9). `w` is 'A' or 'B'. All x, y
 - `init()`, `unlock()` (call from a touch), `on(bool)`, `musicOn(bool)`, `hold(bool)` (true: silent, the microphone is in use), `pause(bool)` (page hidden).
 - `play(name, {n, w})`: tap, no, open, close, lift, turnbed, flip, step (the ghost moves one square; tiny, can come 15 times a second), fit (it would fit here), plant (n = squares), pot, rest (n), walk, harvest (n), jar, treat (the cat), cat (a meow or purr), gift, wish, turn (your turn), join, undo, win, lose, draw.
 - `music(mood)`: 'home', 'morning', 'noon', 'evening', 'over', null. Moods are the same piece growing with the summer: it crossfades at a bar line, never restarts.
+
+## The words API: GUIDE, LESSONS, DEEP, COACH (strings, never the page itself)
+Speak to the player as "you" and call the other one by name. `ctx = {me:'A'|'B', name:{A,B}, both:bool}`: `both` is true when two people share the screen, then use names for both.
+All names arrive already escaped. Every number comes from the engine (`E`), never typed in a sentence. Text may hold `<b>` and the icon marks `{honey}` `{day}` `{hive}` `{treat}` `{pot}` `{bare}` `{wish}` `{cat}`, which the page turns into small drawings.
+- `GUIDE.toc` = `[[id, title], ...]`, `GUIDE.html({roof, wishes, ctx})` returns the whole guide as `<section id="g-ID"><h3>..</h3>..</section>` (h4, p, ul, ol, table, `.ex` for a worked example). `GUIDE.examples` for the tests: each worked example with its position, and every number in it worked out again.
+- `LESSONS` = `[{id, title, sub, seat, roof, x, gid, start:[actions], steps:[...]}]`: real games. A step is `{say, at, want, place, reply, now}`. `at`: what to point at: 'roof', 'other' (the neighbour's roof), 'market', 'bed0'..'bed5', 'rest', 'cal', 'wishes', 'honey', 'hives', 'treats', 'undo', 'go' (the main button), 'turn' (turn and flip), 'score', null.
+  `want`: null = the player reads and taps Next; or an action whose missing fields are free (`{t:'bed', i:0}` = that bed anywhere). `place`: `{o, c}` = glow on the squares where it should go. `reply`: what the neighbour does next. `now(S)`: every number in `say`, for the tests.
+- `DEEP` ("Explain everything", on by default; shown without any extra touch): each returns `[{i:icon, t:text}]`, shortest and most important first, at most 6 lines, each at most about 90 characters:
+  `bed(S, w, i, place|null, ctx)` (i: steps from the cat; what it costs, where the days bring you and what lies on the way, what its hives will bring until the end and what that is in points, the squares it covers, who goes next, what the neighbour can then take, and with `place`: holes it leaves or closes, wishes it helps or grants),
+  `rest(S, w, ctx)`, `wish(S, w, k, ctx)`, `day(S, d, ctx)` (a day on the calendar), `pot(S, w, c|null, ctx)`, `treat(S, w, ctx)`, `score(S, w, ctx)` (what the points would be if it ended now, line by line), `why(S0, a, S1, ctx)` (what a move just did and why the turn went where it went), `square(S, w, c, ctx)` (a tapped square of a roof).
+- `COACH.start(S)` returns `{step(ms) -> done, list}`; `list` = up to 3 `{a, label, why, more}`, best first and really different ideas (another bed, resting), not three places for one bed. `a` is a whole action (with its place). `label`: at most 34 characters ("Take the lavender for 2 honey"). `why`: one sentence with the real reason. `more`: up to 3 short sentences comparing it with the others. Steady: the same table always gets the same advice, and advice for the turn doesn't jump about while planning. It points; it never plays.
 
 ## House rules
 - A touch only shows; a button does it. Undo is always in the same place. Hints point, they never play.

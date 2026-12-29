@@ -2,7 +2,7 @@
 const AI = (() => {
 const {W,N,BEDS,RULE,WISH} = E, opp = E.opp;
 // How much things are worth while there's still summer left. Found by letting versions of it play each other.
-const T = {hive:.94, day:.95, sq:1.0, hole:[0,2.2,1.7,1.1,.7,.4], split:.4, tight:.14, treat:1.2, wish:.6, honeyLow:.05};
+const T = {hive:1.05, day:1, sq:.55, hole:[0,2.2,1.7,1.1,.7,.4], split:.4, tight:.14, treat:1.2, wish:.6, honeyLow:.05};
 // one roof as it lies: how good is what's still bare? Lower is better.
 const seen = new Int16Array(N); let mark = 0; const stack = new Int16Array(N);
 function rough(g,G,left,t){                               // left: 1 at the start of summer, 0 at its end
@@ -25,8 +25,18 @@ const strip=a=>a.t==='bed'?{t:'bed',i:a.i,o:a.o,c:a.c}:a.t==='pot'?{t:'pot',c:a.
 // what a position is worth to w with d more moves looked at
 function look(S,w,d,t,al,be){ if(!d||S.over) return judge(S,w,t); const me=S.cur===w; let best=me?-1e9:1e9;
   for(const a of options(S,1,t)){ const v=look(E.apply(S,a,true),w,d-1,t,al,be); if(me){ if(v>best) best=v; if(best>al) al=best; } else { if(v<best) best=v; if(best<be) be=best; } if(al>=be) break; } return best; }
-// every sensible move with its worth, best first
-function rank(S,depth=1,k=2,t=T){ const w=S.cur, l=options(S,k,t).map(a=>{ const X=E.apply(S,a,true); return {a:strip(a),v:look(X,w,depth-1,t,-1e9,1e9)}; }); return l.sort((x,y)=>y.v-x.v); }
-function choose(S,level){ if(level<=0){ const l=rank(S,1,2), d=E.dice(E.seedOf(S.ring.join()+S.v)), m=l[0].v; const near=l.filter(x=>x.v>m-3.5); return near[d(near.length)].a; } return rank(S,level===1?1:3,level===1?2:3)[0].a; }
-return {T,rank,choose,judge,value,places,options,rough};
+// Every sensible move with its worth, best first. The work is cut into pieces (one first move each), so a phone can do a few milliseconds of it per frame.
+// How far it looks is counted in moves, never in time: the same table always gets the same answer.
+function job(S,depth,k,t){ const w=S.cur, todo=options(S,k,t), list=[]; let i=0, at=null;
+  // one first move is looked at reply by reply, so that even the longest piece stays short
+  function piece(){ if(!at){ const a=todo[i++], X=E.apply(S,a,true); if(depth<2||X.over){ list.push({a:strip(a),v:judge(X,w,t),n:i}); return; } const me=X.cur===w; at={a,X,me,l:options(X,1,t),j:0,v:me?-1e9:1e9,al:-1e9,be:1e9}; return; }
+    const v=look(E.apply(at.X,at.l[at.j++],true),w,depth-2,t,at.al,at.be); if(at.me){ if(v>at.v) at.v=v; if(v>at.al) at.al=v; } else { if(v<at.v) at.v=v; if(v<at.be) at.be=v; } if(at.j>=at.l.length){ list.push({a:strip(at.a),v:at.v,n:i}); at=null; } }
+  return {list, step(ms){ const end=ms==null?Infinity:Date.now()+ms; while(at||i<todo.length){ piece(); if(Date.now()>=end) break; } if(at||i<todo.length) return false; list.sort((x,y)=>y.v-x.v||x.n-y.n); return true; }}; }
+function rank(S,depth=1,k=2,t=T){ const j=job(S,depth,k,t); j.step(); return j.list; }
+// The three gardeners you can play against: how many moves they look ahead, how many places they try for each bed, and how careless they are
+const LEVELS = [{d:1,k:2,slip:3.5},{d:1,k:2,slip:0},{d:5,k:2,slip:0}];
+function pick(S,l,L){ if(!L.slip) return l[0].a; const d=E.dice(E.seedOf(S.ring.join()+S.v)), near=l.filter(x=>x.v>l[0].v-L.slip); return near[d(near.length)].a; }
+function start(S,level){ const L=LEVELS[Math.max(0,Math.min(2,level|0))], j=job(S,L.d,L.k,T), o={best:null,step(ms){ if(!j.step(ms)) return false; o.best=pick(S,j.list,L); return true; }}; return o; }
+function choose(S,level){ const o=start(S,level); o.step(); return o.best; }
+return {T,LEVELS,job,start,rank,choose,judge,value,places,options,rough};
 })();
