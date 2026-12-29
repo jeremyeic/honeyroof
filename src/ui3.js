@@ -69,6 +69,8 @@ function drop(e){ const d=drag; if(!d||e.pointerId!==d.p) return; drag=null; doc
 document.addEventListener('pointerup',drop); document.addEventListener('pointercancel',drop);
 let wheelT=0; addEventListener('wheel',e=>{ if(e.target.id!=='view'||!inGame()||!ui.sel||ui.sel.k!=='bed') return; const n=Date.now(); if(n-wheelT<170||Math.abs(e.deltaY)<4) return; wheelT=n; turnBed(e.deltaY>0?1:-1); },{passive:true});
 addEventListener('contextmenu',e=>{ if(e.target.id==='view'&&ui.sel&&ui.sel.k==='bed'){ e.preventDefault(); flipBed(); } else if(drag&&!drag.touch) drop({pointerId:drag.p,type:'pointercancel'}); });
+// A finger lifting a card upwards is a drag, not a scroll of the market: tell Safari before its own scroll begins.
+document.addEventListener('touchmove',e=>{ const d=drag, t=e.touches[0]; if(d&&d.k==='card'&&e.cancelable&&(d.on||e.touches.length===1&&Math.abs(t.clientY-d.y)>=Math.abs(t.clientX-d.x))) e.preventDefault(); },{passive:false});
 let touchT=0; document.addEventListener('touchend',e=>{ const n=Date.now(); if(n-touchT<320&&!e.target.closest('input,button')) e.preventDefault(); touchT=n; },{passive:false});
 document.addEventListener('keydown',e=>{ if(e.target.closest&&e.target.closest('input')){ if(e.key==='Enter'&&e.target.id==='jcode') DO.joingo(); return; }
   if(e.key==='Escape'){ if(!ui.sheet&&!ui.home&&theirs()&&!hurry) skip(); else if(ui.sheet&&ui.sheet.k!=='seat') closeSheet(); else if(ui.over&&V&&V.over) DO.closeover(); else if(ui.sel&&ui.sel.k!=='pot') unselect(); else if(ui.info||ui.tips||ui.more){ ui.info=null; ui.tips=ui.more=false; render(); } return; }

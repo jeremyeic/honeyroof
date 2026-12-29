@@ -47,6 +47,8 @@ NET, NEAR, SYNC, SND and ALERT in the page are shared with the other games: chan
 - `tests/run_rules.sh` rules against a second, slower telling of them, move codes, the computer, the suggestions
 - `python3 tests/run_words.py` the guide, lessons and explanations say what the rules do, in thousands of positions
 - `tests/e2e.py` (needs Playwright) two devices, the table, seats, no internet, crossed take-backs, alerts, every roof, lessons
+- `tests/edges.py` the awkward moments: rematches, a declined invitation, two pages open, full storage, late joiners, Skip
+- `tests/keys.py` a whole game with only the keyboard
 - `tests/taps.py` whole games with real touches only, on six screen sizes and in Safari's engine
 - `tests/screens.py` every screen size with the foldable iPhone's clock corner; `tests/appside.py` the app's hooks and offline
 - `tests/flat_check.py`, `tests/world_check.py`, `tests/sfx_check.py` the two views and the sounds, measured

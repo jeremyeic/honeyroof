@@ -1,5 +1,5 @@
 // Honeyroof service worker. Pages: network first (so updates arrive), everything else: cache first.
-const CACHE = 'honeyroof-20261229-0647-21119390', LIB = 'https://cdn.jsdelivr.net/npm/ggwave@0.4.0/ggwave.js', CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+const CACHE = 'honeyroof-20261229-0803-39f6be44', LIB = 'https://cdn.jsdelivr.net/npm/ggwave@0.4.0/ggwave.js', CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(async c => { await c.addAll(CORE); try { const r = await fetch(LIB, {mode: 'cors'}); if (r.ok) await c.put(LIB, r); } catch (_) {} }).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('honeyroof-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
