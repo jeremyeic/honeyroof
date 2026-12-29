@@ -16,6 +16,7 @@ places or look, nor any existing tune. Don't look such things up.
 - **Whoever is behind goes next.** On the same day, whoever got there last goes again (they stop by for tea).
 - **Every sixth day is harvest**: 1 honey for each **hive** on your roof. **Visitors** stand on some days: the first to get there or past gets a flower **pot** (1 square, placed at once), a **jar** (4 honey) or a **treat**.
 - **Two wishes** a game: the first to grant one gets 5 points, the other can still get 2.
+- **The same number of points:** fewer bare squares wins; if that's the same too, whoever reached the last day first.
 - **At the end:** 1 point for every 2 honey, wishes, 1 for a treat left, minus 1 for every bare square and minus 2 for every separate patch of weeds.
 
 ## Look
