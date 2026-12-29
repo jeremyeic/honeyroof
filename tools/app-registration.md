@@ -17,7 +17,7 @@ What the iOS session needs once the website is live and tested. Port 47823 is re
 ```
 `tools/check_all.sh`: `honeyroof` at the end of IDS, and
 ```bash
-    honeyroof)  dir=honeyroof;      src=src/honeyroof.src.html;  own=("tests/run_rules.sh" "python3 tests/run_words.py" "$PY tests/e2e.py" "$PY tests/appside.py" "$PY tests/keys.py" "$PY tests/taps.py") ;;
+    honeyroof)  dir=honeyroof;      src=src/honeyroof.src.html;  own=("tests/run_rules.sh" "python3 tests/run_words.py" "$PY tests/e2e.py" "$PY tests/edges.py" "$PY tests/appside.py" "$PY tests/keys.py" "$PY tests/taps.py") ;;
 ```
 - Test player: `tests/bots/honeyroof.{js,json}` and `honeyroof_standins.js` are in already (aec310c).
 - Fonts: Caprasimo and Instrument Sans, one Google Fonts link. ggwave: one script tag, so `chirps` stays on.
