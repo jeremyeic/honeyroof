@@ -1,31 +1,30 @@
 diff --git a/README.md b/README.md
-index 40b09df..ac671b6 100644
+index b7cf9f9..4506177 100644
 --- a/README.md
 +++ b/README.md
 @@ -1,10 +1,10 @@
  # Game relay
  
--A small store-and-forward relay for the ten phone games (Blackwire, Nine Cairns, Saltmarket, Windvale, Facet Duel,
--Marvels of the Ancients, Cupola, Lanternwing, Dawnsong, Taffy Pull). It replaced the public ntfy.sh relay for moves on 2026-12-12 (Marvels joined on 2026-12-19):
-+A small store-and-forward relay for the eleven phone games (Blackwire, Nine Cairns, Saltmarket, Windvale, Facet Duel,
-+Marvels of the Ancients, Cupola, Lanternwing, Dawnsong, Taffy Pull, Honeyroof). It replaced the public ntfy.sh relay for moves on 2026-12-12 (Marvels joined on 2026-12-19):
+ A small store-and-forward relay for the phone games (Blackwire, Nine Cairns, Saltmarket, Windvale, Facet Duel,
+-Marvels of the Ancients, Cupola, Lanternwing, Dawnsong, Taffy Pull, Thousand Eaves, Hearthfold). It replaced the public ntfy.sh relay for moves on 2026-12-12 (Marvels joined on 2026-12-19):
++Marvels of the Ancients, Cupola, Lanternwing, Dawnsong, Taffy Pull, Thousand Eaves, Hearthfold, Honeyroof). It replaced the public ntfy.sh relay for moves on 2026-12-12 (Marvels joined on 2026-12-19):
  ntfy.sh's free tier allows 250 messages a day per network (both phones on one Wi-Fi share it), and a game uses 100–300.
  
--Topic prefixes: `blackwire`, `cairns`, `saltmarket`, `windvale`, `facet`, `marvels`, `cupola`, `lanternwing`, `dawnsong`, `taffy` (topics look like
-+Topic prefixes: `blackwire`, `cairns`, `saltmarket`, `windvale`, `facet`, `marvels`, `cupola`, `lanternwing`, `dawnsong`, `taffy`, `honeyroof` (topics look like
+-Topic prefixes: `blackwire`, `cairns`, `saltmarket`, `windvale`, `facet`, `marvels`, `cupola`, `lanternwing`, `dawnsong`, `taffy`, `eaves`, `hearthfold` (topics look like
++Topic prefixes: `blackwire`, `cairns`, `saltmarket`, `windvale`, `facet`, `marvels`, `cupola`, `lanternwing`, `dawnsong`, `taffy`, `eaves`, `hearthfold`, `honeyroof` (topics look like
  `marvels-<5-char code>-<4-char check>`).
  
  **Address:** https://game-relay.jeremyeichhorn.workers.dev (Cloudflare Worker `game-relay` + one SQLite Durable
 diff --git a/tests/relay_test.js b/tests/relay_test.js
-index 5136540..eba0165 100644
+index 23a0187..9d7b778 100644
 --- a/tests/relay_test.js
 +++ b/tests/relay_test.js
 @@ -55,7 +55,7 @@ ok(!named.length, 'nothing refused reached a Durable Object');
  r = await get('/' + T1 + '/ws'); ok(r.status === 426, 'ws path without upgrade refused');
  for (const o of ['http://localhost:8793', 'http://127.0.0.1:8771', 'https://jeremyeic.github.io', null]) ok(WK.originOk(o), 'origin allowed: ' + o);
  ok(!WK.originOk('https://jeremyeic.github.io.evil.com') && !WK.originOk('http://localhost.evil.com'), 'look-alike origins refused');
--for (const t of ['blackwire-a1b2c-0q9z', 'cairns-zz9zz-1234', 'saltmarket-abc12-3x9z', 'windvale-k3x9q-00af', 'facet-0a0a0-ffff', 'marvels-k3x9q-0a1z', 'cupola-skfsp-fwhc', 'lanternwing-k3x9q-0a1z', 'dawnsong-k3x9q-0a1z', 'taffy-k3x9q-0a1z']) ok(R.topic.test(t), 'topic shape ' + t);
-+for (const t of ['blackwire-a1b2c-0q9z', 'cairns-zz9zz-1234', 'saltmarket-abc12-3x9z', 'windvale-k3x9q-00af', 'facet-0a0a0-ffff', 'marvels-k3x9q-0a1z', 'cupola-skfsp-fwhc', 'lanternwing-k3x9q-0a1z', 'dawnsong-k3x9q-0a1z', 'taffy-k3x9q-0a1z', 'honeyroof-k3x9q-0a1z']) ok(R.topic.test(t), 'topic shape ' + t);
+-for (const t of ['blackwire-a1b2c-0q9z', 'cairns-zz9zz-1234', 'saltmarket-abc12-3x9z', 'windvale-k3x9q-00af', 'facet-0a0a0-ffff', 'marvels-k3x9q-0a1z', 'cupola-skfsp-fwhc', 'lanternwing-k3x9q-0a1z', 'dawnsong-k3x9q-0a1z', 'taffy-k3x9q-0a1z', 'eaves-k3x9q-0a1z', 'hearthfold-k3x9q-0a1z']) ok(R.topic.test(t), 'topic shape ' + t);
++for (const t of ['blackwire-a1b2c-0q9z', 'cairns-zz9zz-1234', 'saltmarket-abc12-3x9z', 'windvale-k3x9q-00af', 'facet-0a0a0-ffff', 'marvels-k3x9q-0a1z', 'cupola-skfsp-fwhc', 'lanternwing-k3x9q-0a1z', 'dawnsong-k3x9q-0a1z', 'taffy-k3x9q-0a1z', 'eaves-k3x9q-0a1z', 'hearthfold-k3x9q-0a1z', 'honeyroof-k3x9q-0a1z']) ok(R.topic.test(t), 'topic shape ' + t);
  for (const t of ['marvel-k3x9q-0a1z', 'marvelsx-k3x9q-0a1z', 'xmarvels-k3x9q-0a1z', 'marvels-k3x9q', 'marvels--0a1z', 'marvels-k3x9q-0a1z-x', 'Marvels-k3x9q-0a1z']) ok(!R.topic.test(t), 'look-alike topic refused: ' + t);
  r = await post('marvelsx-k3x9q-0a1z', 'Mx'); ok(r.status === 404, 'marvels look-alike prefix refused');
  
@@ -33,8 +32,8 @@ index 5136540..eba0165 100644
    const sent = [];
    const aenv = { ...env, ALERT_WAIT: 0, NTFY_FETCH: async (u, init) => { sent.push({ u, body: JSON.parse(init.body), headers: init.headers }); return new Response('{}', { status: 200 }); } };
    const alertPost = (body, headers = GH) => W.fetch(new Request('https://relay.example/alert', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers }), aenv);
--  for (const t of ['saltmarket-turn-abcd1234', 'blackwire-turn-abcd1234', 'windvale-turn-abcd1234', 'marvels-turn-abcd1234', 'nca-abcdefghi', 'fda-abcdefghi', 'cupola-0123456789abcdef', 'lanternwing-turn-abcd1234', 'dawnsong-turn-abcd1234'])
-+  for (const t of ['saltmarket-turn-abcd1234', 'blackwire-turn-abcd1234', 'windvale-turn-abcd1234', 'marvels-turn-abcd1234', 'nca-abcdefghi', 'fda-abcdefghi', 'cupola-0123456789abcdef', 'lanternwing-turn-abcd1234', 'dawnsong-turn-abcd1234', 'honeyroof-turn-abcd1234'])
+-  for (const t of ['saltmarket-turn-abcd1234', 'blackwire-turn-abcd1234', 'windvale-turn-abcd1234', 'marvels-turn-abcd1234', 'nca-abcdefghi', 'fda-abcdefghi', 'cupola-0123456789abcdef', 'lanternwing-turn-abcd1234', 'dawnsong-turn-abcd1234', 'eaves-turn-abcd1234', 'hearthfold-turn-abcd1234'])
++  for (const t of ['saltmarket-turn-abcd1234', 'blackwire-turn-abcd1234', 'windvale-turn-abcd1234', 'marvels-turn-abcd1234', 'nca-abcdefghi', 'fda-abcdefghi', 'cupola-0123456789abcdef', 'lanternwing-turn-abcd1234', 'dawnsong-turn-abcd1234', 'eaves-turn-abcd1234', 'hearthfold-turn-abcd1234', 'honeyroof-turn-abcd1234'])
      ok(R.alertTopic.test(t), 'alert topic ' + t);
    for (const t of ['saltmarket-abc12-3x9z', 'nca-', 'evil-turn-abcd1234', 'cupola-duel-skfsp-fwhc', 'fda-ABCDEFGHI']) ok(!R.alertTopic.test(t), 'not an alert topic: ' + t);
    r = await alertPost({ topic: 'nca-abcdefghi', title: 'Nine Cairns: your turn', message: 'Ann moved', click: 'https://jeremyeic.github.io/nine-cairns/?g=abcde', tags: ['crossed_swords'], priority: 4, attach: 'https://evil.example/x', email: 'a@b.c' });
@@ -42,21 +41,21 @@ index 5136540..eba0165 100644
    kept = [...c9.kv.keys()].filter(k => k[0] === 'd').map(k => k[1]).sort().join(''); ok(kept === '345' && c9.alarm > Date.now() + 80 * 86400e3, 'a device not heard from in 90 days is forgotten: ' + kept);
    r = await get('/devices'); ok(r.status === 404, 'nobody outside can list devices: ' + r.status);
    r = await get('/push:' + T9 + '/json'); ok(r.status === 404, 'nor read a push topic: ' + r.status);
--  ok(WK.gameOf('nca-abc') === 'ninecairns' && WK.gameOf('fda-abc') === 'facet' && WK.gameOf('cupola-abc') === 'cupola' && WK.gameOf('windvale-turn-x') === 'windvale' && WK.gameOf('lanternwing-turn-x') === 'lanternwing' && WK.gameOf('dawnsong-turn-x') === 'dawnsong', 'topics name the app\'s games');
-+  ok(WK.gameOf('nca-abc') === 'ninecairns' && WK.gameOf('fda-abc') === 'facet' && WK.gameOf('cupola-abc') === 'cupola' && WK.gameOf('windvale-turn-x') === 'windvale' && WK.gameOf('lanternwing-turn-x') === 'lanternwing' && WK.gameOf('dawnsong-turn-x') === 'dawnsong' && WK.gameOf('honeyroof-turn-x') === 'honeyroof', 'topics name the app\'s games');
+-  ok(WK.gameOf('nca-abc') === 'ninecairns' && WK.gameOf('fda-abc') === 'facet' && WK.gameOf('cupola-abc') === 'cupola' && WK.gameOf('windvale-turn-x') === 'windvale' && WK.gameOf('lanternwing-turn-x') === 'lanternwing' && WK.gameOf('dawnsong-turn-x') === 'dawnsong' && WK.gameOf('eaves-turn-x') === 'eaves' && WK.gameOf('hearthfold-turn-x') === 'hearthfold', 'topics name the app\'s games');
++  ok(WK.gameOf('nca-abc') === 'ninecairns' && WK.gameOf('fda-abc') === 'facet' && WK.gameOf('cupola-abc') === 'cupola' && WK.gameOf('windvale-turn-x') === 'windvale' && WK.gameOf('lanternwing-turn-x') === 'lanternwing' && WK.gameOf('dawnsong-turn-x') === 'dawnsong' && WK.gameOf('eaves-turn-x') === 'eaves' && WK.gameOf('hearthfold-turn-x') === 'hearthfold' && WK.gameOf('honeyroof-turn-x') === 'honeyroof', 'topics name the app\'s games');
    ok(WK.linkQuery('javascript:x?g=1') === '' && WK.linkQuery('https://a/b?g=abc12&x=<b>') === '' && WK.linkQuery('http://127.0.0.1:47811/index.html?g=abc12&s=A') === 'g=abc12&s=A', 'only plain game links are passed on');
    ok(WK.tidy('Ana takes 1 Rope. · check IMP4') === 'Ana takes 1 Rope.' && WK.tidy('Ana moved. Game abc12 · check X9') === 'Ana moved.' && WK.tidy('Cairns: you 2, Ana 3. (code abc12, check 9F)') === 'Cairns: you 2, Ana 3.' && WK.tidy('Ana (host) moved.') === 'Ana (host) moved.', 'the codes at the end are left out');
    ok(WK.pushBody({ topic: T, message: 'x' }).id === 'saltmarket.test', 'a test alert has no game');
 diff --git a/worker.js b/worker.js
-index ac66c89..d0e1e16 100644
+index b516ec3..31d539f 100644
 --- a/worker.js
 +++ b/worker.js
 @@ -34,7 +34,7 @@
  
  export const RELAY = {
    // <game>-<5-char code>-<4-char check>, as each game's NET.topicOf builds it
--  topic: /^(blackwire|cairns|saltmarket|windvale|facet|marvels|cupola|lanternwing|dawnsong|taffy)-[A-Za-z0-9]{3,12}-[A-Za-z0-9]{2,8}$/,
-+  topic: /^(blackwire|cairns|saltmarket|windvale|facet|marvels|cupola|lanternwing|dawnsong|taffy|honeyroof)-[A-Za-z0-9]{3,12}-[A-Za-z0-9]{2,8}$/,
+-  topic: /^(blackwire|cairns|saltmarket|windvale|facet|marvels|cupola|lanternwing|dawnsong|taffy|eaves|hearthfold)-[A-Za-z0-9]{3,12}-[A-Za-z0-9]{2,8}$/,
++  topic: /^(blackwire|cairns|saltmarket|windvale|facet|marvels|cupola|lanternwing|dawnsong|taffy|eaves|hearthfold|honeyroof)-[A-Za-z0-9]{3,12}-[A-Za-z0-9]{2,8}$/,
    // the live games: their sockets may send '~' frames, and there are fewer of them
    live: /^taffy-[A-Za-z0-9]{3,12}-[A-Za-z0-9]{2,8}$/,
    liveMax: 6000,          // characters in a live frame, its '~' included
@@ -64,8 +63,8 @@ index ac66c89..d0e1e16 100644
    liveBurst: 120,         // ... and how many may come at once after a pause (3 seconds' worth)
    liveSockets: 12,        // per live topic: two players, and the half-closed sockets a bad line leaves behind for a while
    // each game's turn-alert topic on ntfy.sh (the player subscribes to it in the ntfy app)
--  alertTopic: /^((blackwire|saltmarket|windvale|marvels|lanternwing|dawnsong)-turn-[0-9a-z]{6,16}|(nca|fda)-[0-9a-z]{6,16}|cupola-[0-9a-z]{6,16})$/,
-+  alertTopic: /^((blackwire|saltmarket|windvale|marvels|lanternwing|dawnsong|honeyroof)-turn-[0-9a-z]{6,16}|(nca|fda)-[0-9a-z]{6,16}|cupola-[0-9a-z]{6,16})$/,
+-  alertTopic: /^((blackwire|saltmarket|windvale|marvels|lanternwing|dawnsong|eaves|hearthfold)-turn-[0-9a-z]{6,16}|(nca|fda)-[0-9a-z]{6,16}|cupola-[0-9a-z]{6,16})$/,
++  alertTopic: /^((blackwire|saltmarket|windvale|marvels|lanternwing|dawnsong|eaves|hearthfold|honeyroof)-turn-[0-9a-z]{6,16}|(nca|fda)-[0-9a-z]{6,16}|cupola-[0-9a-z]{6,16})$/,
    alertsPerMinute: 12,    // per alert topic: a turn alert is one per move at most
    alertTries: 6,          // tries per alert when ntfy.sh says 429 (see alert())
    ntfy: 'https://ntfy.sh/',
