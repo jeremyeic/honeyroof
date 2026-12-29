@@ -158,6 +158,29 @@ const SECTIONS = [
   `<b>Read the wishes before you plant your first bed.</b> ${P1} points are as much as ${P1*RULE.point} honey.`,
   `<b>Near the end, cover squares.</b> 1 more square planted is worth as much as ${RULE.bare*RULE.point} honey, and filling a whole patch saves ${RULE.patch} points more.`)],
 
+['faq','Questions that come up',()=>[
+  ['Do my beds have to touch each other?','No. They may lie anywhere they fit. But close together they leave fewer gaps.'],
+  ['Can I move a bed later?','No. Once it’s planted it stays. You can only take the whole move back with <b>Undo</b>, as long as your neighbour hasn’t moved.'],
+  ['What if I pass two harvests with one bed?','You get both. The hives of the bed you’ve just planted count too.'],
+  ['What if a bed takes more days than are left?','You stop on the last day, and the rest of the days cost nothing.'],
+  ['My neighbour stops on the day I’m on. Who goes next?','They do. Whoever got there last goes next.'],
+  ['My neighbour has finished. Do I still get turns?','Yes, one after the other, until you reach the last day too.'],
+  ['Do I have to take a bed if I can pay for one?','No. You may always rest instead, until you’re on the last day.'],
+  ['What if I get two flower pots at once?','You plant both, one after the other, before anything else happens.'],
+  ['Do we both get what a visitor brings?','No, only the first of you to get there. When the present is gone, its sign on the calendar fades.'],
+  ['Can we both grant the same wish?',`Yes. The first gets ${P1} points and the second ${P2}.`],
+  ['Does the chimney cost me points?','No. Only bare squares do. Nothing can be planted where something stands.'],
+].map(([q,a])=>`<p><b>${q}</b><br>${a}</p>`).join('')],
+
+['words','Words used in the game',()=>table(['Word','What it means'],[
+  ['Bed','A box of flowers in one fixed shape. You buy it in the market and plant it on your roof.'],
+  ['Market','All the beds nobody has taken yet, in a ring.'],
+  ['Cat {cat}',`Sits in the ring. The ${NEAR} beds after it are the ones you may take.`],
+  ['Honey {honey}','What you pay with.'],['Days {day}','How far a bed moves you on the calendar.'],['Hive {hive}','Brings 1 honey at every harvest.'],
+  ['Harvest',`Every ${nth(RULE.week)} day of the summer.`],['Rest','Go to the day after your neighbour, for 1 honey a day.'],
+  ['Visitor','Waits on a day of the calendar with a present for the first to come by.'],['Flower pot {pot}','Covers 1 bare square.'],['Treat {treat}','Makes the cat go further, once.'],
+  ['Wish {wish}','Something to do with your roof that brings points.'],['Bare square {bare}',`A square with nothing on it. It costs ${RULE.bare} at the end.`],['Patch',`Bare squares side by side. Each patch costs ${RULE.patch} more. Weeds grow there when the summer ends.`]])],
+
 ['roofs',`The ${ROOFS.length===8?'eight':ROOFS.length} roofs`,()=>p(`You both get the same roof. Change it on the first screen, where you can also see its shape.`)
   +table(['Roof','Squares','Days','In the way'],ROOFS.map(r=>{ const G=geo(r.id); return [`<b>${r.name}</b><br>${LOOKS[r.id]}`,G.cells.length,G.days,cap(stands(G))]; }))
   +p(`On ${SMALL.name} there are fewer beds, none of them with ${BIGGEST} squares, and the wishes ask for less.`)],

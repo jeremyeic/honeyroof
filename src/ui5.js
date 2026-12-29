@@ -3,7 +3,7 @@ const invite=g=>[P.msgN(g)], SITE='https://jeremyeic.github.io/honeyroof/';
 function alertUrl(s){ return location.origin+location.pathname+'?'+new URLSearchParams({g:G.gid,s,h:G.hostSeat||'A',a:G.names.A,b:G.names.B,r:G.roof,x:G.x||0}); }
 // Only when the turn really passes to the other gardener (going again, or a flower pot still to place, isn't news for them)
 function turnAlert(was,N){ if(!isNet()||!G.net.internet||G.oneSeat||G.moves[G.moves.length-1]==='u') return; const o=isTable()?N.cur:opp(G.mySeat), id=(G.alertIds||{})[o]; if(!id||NET.here(o)||!N.over&&(N.cur!==o||was.cur===o)) return;
-  ALERT.push(id,N.over?'Honeyroof: the summer is over':'Honeyroof: your turn',N.over?`${G.names[N.over.win]} won, ${N.over[N.over.win].sum} to ${N.over[opp(N.over.win)].sum}.`:`${G.names[opp(o)]} is on day ${N.P[opp(o)].day}, you’re on day ${N.P[o].day}.`,alertUrl(o)); }
+  ALERT.push(id,N.over?'Honeyroof: the summer is over':'Honeyroof: your turn',N.over?`${G.names[N.over.win]} won, ${num(N.over[N.over.win].sum)} to ${num(N.over[opp(N.over.win)].sum)}.`:`${G.names[opp(o)]} is on day ${N.P[opp(o)].day}, you’re on day ${N.P[o].day}.`,alertUrl(o)); }
 function sendMove(i,s){ const l=[alertLine(),G.role==='join'&&!G.table&&!G.sentJ&&G.hostSeat?P.msgJ(G):null,P.msgM(G,i,P.check(s))].filter(Boolean); if(G.role==='join') G.sentJ=true; sendAll(l); }
 function chirp(l){ const out=[]; let c=''; for(const x of l){ if(c&&c.length+1+x.length>120){ out.push(c); c=''; } c=c?c+'\n'+x:x; } if(c) out.push(c); out.forEach(x=>SND.send(x)); }
 function sendAll(l){ if(!l.length) return; if(G.net.internet) NET.publish(G.gid,l); if(G.net.sound&&SND.started) chirp(l); }

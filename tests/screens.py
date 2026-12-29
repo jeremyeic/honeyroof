@@ -23,7 +23,7 @@ with sync_playwright() as p:
                 if k == 'over': pg.evaluate('()=>__HR.DO.home()'); pg.evaluate(PLAY, 99); pg.wait_for_function('()=>document.querySelector(".fin")', timeout=20000)
                 if js: pg.evaluate(js)
             except Exception as e: print(n, k, 'ERROR', str(e)[:300]); bad += 1
-            pg.wait_for_timeout(900); pg.screenshot(path=f'{OUT}/{n}-{k}.png'); hits, off = SC.corner_hits(pg), pg.evaluate(OFF); tiny |= set(pg.evaluate(SMALL))
+            pg.wait_for_timeout(900); pg.screenshot(path=f'{OUT}/{n}-{k}.png'); pg.evaluate('()=>{const e=document.querySelector("#lsheet .sheet");if(e)e.scrollTop=0;}'); hits, off = SC.corner_hits(pg), pg.evaluate(OFF); tiny |= set(pg.evaluate(SMALL))
             if hits or off: bad += 1; print(n, k, '| under the clock:', hits, '| off the screen:', off[:6])
         print(n, 'done', errs[:2], 'small targets:', sorted(tiny), flush=True); bad += bool(errs); c.close()
     b.close()

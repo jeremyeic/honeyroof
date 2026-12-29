@@ -38,7 +38,7 @@ function linkDot(){ if(!isNet()) return ''; const near=NEAR.has(G.gid), st=near?
 // Playing by sound: chirp the last move again, or turn the microphone back on after the page was closed.
 const quick=()=>!isNet()||isTable()||!G.net.sound?'':`<button class="ib" data-act="${SND.started?'qresend':'soundon'}" aria-label="${SND.started?'Chirp the last move again':'Turn sound on'}">${ic(SND.started?'again':'sound')}</button>`;
 function plate(w){ const p=V.P[w], n=E.bare(V,w), on=!V.over&&V.cur===w, s=V.over?V.over[w].sum:null;
-  return `<button class="pl ${w} ${on?'on':''} ${ui.info&&ui.info.k==='score'&&ui.info.w===w?'open':''}" data-act="plate" data-w="${w}" aria-label="${nm(w)}: ${p.honey} honey, ${E.pl(p.hives,'hive')}, ${E.pl(p.treats,'treat')}, ${n} bare squares, day ${p.day}"><span class="nm">${ic('seat'+w)}<b>${isMe(w)?'You':nm(w)}</b>${s!=null?`<em>${s}</em>`:p.got.length?`<em class="st">${p.got.map(()=>ic('wish')).join('')}</em>`:''}</span><span class="nu"><i class="n-honey">${ic('honey')}${p.honey}</i><i class="n-hives">${ic('hive')}${p.hives}</i><i class="n-treats">${ic('treat')}${p.treats}</i><i class="n-bare">${ic('bare')}${n}</i></span></button>`; }
+  return `<button class="pl ${w} ${on?'on':''} ${ui.info&&ui.info.k==='score'&&ui.info.w===w?'open':''}" data-act="plate" data-w="${w}" aria-label="${nm(w)}: ${p.honey} honey, ${E.pl(p.hives,'hive')}, ${E.pl(p.treats,'treat')}, ${n} bare squares, day ${p.day}"><span class="nm">${ic('seat'+w)}<b>${isMe(w)?'You':nm(w)}</b>${s!=null?`<em>${num(s)}</em>`:p.got.length?`<em class="st">${p.got.map(()=>ic('wish')).join('')}</em>`:''}</span><span class="nu"><i class="n-honey">${ic('honey')}${p.honey}</i><i class="n-hives">${ic('hive')}${p.hives}</i><i class="n-treats">${ic('treat')}${p.treats}</i><i class="n-bare">${ic('bare')}${n}</i></span></button>`; }
 function topHTML(){ return `<button class="ib" data-act="menu" aria-label="Menu">${ic('menu')}</button><div class="pls">${plate('A')}${plate('B')}</div>${quick()}${linkDot()}`; }
 
 // ---------- the calendar: one line of days with both gardeners on it ----------
@@ -54,7 +54,7 @@ function walkCal(f){ if(!calDay) return; calDay[f.w]=f.to; const p=$('#pin'+f.w)
 
 // ---------- wishes ----------
 function toolsHTML(){ const G0=E.geo(V.roof); return V.wishes.map(q=>{ const W=E.WISH[q.k], c=w=>{ if(q.by.includes(w)) return `<b class="${w} ok">${ic('seat'+w)}${ic('tick')}+${V.P[w].got.find(g=>g.k===q.k).n}</b>`; return `<b class="${w}">${ic('seat'+w)}${Math.min(...W.now(V.P[w],G0))}</b>`; }, need=W.now(V.P.A,G0)[1];
-  return `<button class="wi ${q.by.length?'got':''} ${ui.info&&ui.info.q===q.k?'open':''}" data-act="wish" data-q="${q.k}">${ic('wish')}<span>${esc(W.name)}</span><u>${c('A')}${c('B')}${q.by.length<2?`<i>of ${need}</i>`:''}</u></button>`; }).join(''); }
+  return `<button class="wi ${q.by.length?'got':''} ${ui.info&&ui.info.q===q.k?'open':''}" data-act="wish" data-q="${q.k}">${ic('wish')}<span>${esc(W.name)}</span><u>${c('A')}${q.by.length===1&&q.by[0]==='B'?`<i>of ${need}</i>`:''}${c('B')}${q.by.includes('B')?'':`<i>of ${need}</i>`}</u></button>`; }).join(''); }
 
 // ---------- what a line of words above the market says ----------
 function sayText(){
@@ -62,7 +62,7 @@ function sayText(){
   const w=V.cur, me=mine(V); if(playing) return theirs()?`${nm(ui.act)}’s turn`:'';
   if(ui.peek&&!pair()) return isMe(ui.peek.w)?'Your roof':`${nm(ui.peek.w)}’s roof`;
   if(watching()) return `${nm(w)} is choosing. This device only watches.`;
-  if(isNet()&&!isTable()&&G.role==='host'&&!G.joined&&!G.moves.length) return `Waiting for the other device. Code <b class="code">${G.gid}</b>`;
+  if(isNet()&&!isTable()&&G.role==='host'&&!G.joined&&!G.moves.length) return `<span class="nw">Nobody’s here yet. Code <b class="code">${G.gid}</b></span>`;
   if(ui.sel&&ui.sel.k==='bed'&&(prefs.seen.placed||0)<3&&!G.lesson) return 'Drag it, or tap it to turn it';
   if(!shared()&&!isTable()&&w!==me) return G.ai?`${nm(w)} is thinking…`:`${nm(w)} is choosing. You can plan ahead.`;
   if(V.pots) return shared()||isTable()?`${nm(w)}: where does the flower pot go?`:'Where does your flower pot go?';
@@ -106,9 +106,10 @@ function infoHTML(){
   if(t) return t+older; if(playing) return last.info||''; const undone=V.fx[0]&&V.fx[0].k==='undo';
   return `<p class="em">${undone?'Taken back. ':''}${V.n?'Tap a bed to try it on your roof.':'Tap a bed in the market to try it on your roof. Nothing is decided until you tap <b>Plant it</b>.'}</p>${!V.n&&G.role==='local'&&!solo()?`<p class="em0">${btn('players','Who’s playing?')}</p>`:''}`; }
 // the score so far in lines, also when explanations are off
-function scoreLines(w){ const d=ask('score',V,w); if(d.length) return d; const s=E.score(V,w); return [{i:'honey',t:`${s.left} honey: ${s.honey} points`},{i:'wish',t:`Wishes: ${s.wish}`},{i:'treat',t:`Treats left: ${s.treat}`},{i:'bare',t:`${E.pl(s.bare,'bare square')} in ${E.pl(s.patches,'patch','patches')}: ${s.weeds}`},{i:'tick',t:`Total: <b>${s.sum}</b>`}]; }
+function scoreLines(w){ const d=ask('score',V,w); if(d.length) return d; const s=E.score(V,w); return [{i:'honey',t:`${s.left} honey: ${s.honey} points`},{i:'wish',t:`Wishes: ${s.wish}`},{i:'treat',t:`Treats left: ${s.treat}`},{i:'bare',t:`${E.pl(s.bare,'bare square')} in ${E.pl(s.patches,'patch','patches')}: ${num(s.weeds)}`},{i:'tick',t:`Total: <b>${num(s.sum)}</b>`}]; }
 // The log speaks of both by name. About you it says "You plant", not "You plants"
-function logText(l){ const me=isMe(l.w)||nm(l.w)==='You'; return `<b class="${l.w}">${me?'You':nm(l.w)}</b> ${esc(me?l.t.replace(/^(\w+)s\b/,'$1').replace(' and gets ',' and get '):l.t)}`; }
+const num=n=>String(n).replace(/-(?=\d)/g,'−');      // a real minus sign
+function logText(l){ const me=isMe(l.w)||nm(l.w)==='You'; return `<b class="${l.w}">${me?'You':nm(l.w)}</b> ${num(esc(me?l.t.replace(/^(\w+)s\b/,'$1').replace(' and gets ',' and get '):l.t))}`; }
 function tipsHTML(close){ const h=ui.hint&&ui.hint.s===S?ui.hint.list:null; if(!live()) return `<h4>Ideas${close}</h4><p>Ideas come when it’s your turn.</p>`; if(!h) return `<h4>Ideas${close}</h4><p>Looking at the market…</p>`;
   return `<h4>What you could do${close}</h4>${h.map((t,n)=>`<button class="tipb ${ui.tip===n?'on':''}" data-act="tip" data-n="${n}">${ic(t.a.t==='bed'?'bulb':t.a.t==='rest'?'rest':'pot')}<span><b>${fmt(esc(t.label))}${treatNote(t.a)}</b><small>${fmt(esc(t.why))}</small>${ui.tip===n&&prefs.explain&&t.more?(Array.isArray(t.more)?t.more:[t.more]).map(m=>`<small>${fmt(esc(m))}</small>`).join(''):''}</span></button>`).join('')}<button class="tx2 co2" data-act="pref" data-p="coach">${prefs.coach?'Stop suggesting every turn':'Suggest something every turn'}</button>`; }
 // Undo, then what fits the moment. Undo never moves.

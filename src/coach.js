@@ -94,7 +94,7 @@ function rest(S,w,x,all,G,add,left){
   else if(id!=null&&can.includes(id)&&between) add('wait','me',.9,`${cap(called(S,id).the)} can wait: {them} probably won’t take ${one(id)?'it':'them'} next.`,{id});
   const dear=can.every(id=>{ const b=BEDS[id]; return b.size*RULE.bare+RULE.patch<half(b.cost+Math.min(b.days,G.days-p.day)-b.hives*E.harvests(S,p.day,G.days)); });
   if(first&&left<X.late&&dear) add('end','honey',1.5,`The end is near, and no bed you can pay for saves more points than it costs.`,{n:can.length});
-  if(first&&gap>=.5) add('nothing','honey',.5,can.length===1?`The one bed you could take now, ${called(S,can[0]).the}, isn’t worth its price.`:`You could take ${can.length} beds now, but none is worth its honey and days.`,{n:can.length});
+  if(first&&gap>=.5) add('nothing','honey',.5,can.length===1?`The one bed you could take now, ${called(S,can[0]).the}, looks worse than resting.`:`You could take ${can.length} beds now, but resting looks better than any of them.`,{n:can.length});
   else if(first) add('even','honey',.5,`${n} honey for ${pl(n,'day')} is worth as much as any bed you could take now.`,{n});
   if(n<3&&!x.again&&x.Y.cur!==w&&!x.Y.over) add('turn','them',.6,`It takes only ${pl(n,'day')}, and then {them} has to choose before you.`,{n});
   add('keep','honey',.1,`It costs nothing and leaves you with ${h} honey.`,{h}); }
