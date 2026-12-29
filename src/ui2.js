@@ -29,7 +29,7 @@ const linesHTML=l=>l.length?`<ul class="ln">${l.map(x=>`<li>${ic(SYM[x.i]?x.i:'b
 
 function render(){
   document.body.className=(ui.home?'in-home':'in-game')+(isTable()?' table':'')+(NEAR.on?' app':'')+(G&&G.lesson?' lesson':'')+(ui.sel?' picking':'')+(wide()?' wide':'');
-  if(ui.home){ put('home',homeHTML()); fillThumbs(); renderLayer(); return; }
+  if(ui.home){ put('home',homeHTML()); fillThumbs(); renderLayer(); fitHome(); return; }
   put('home',''); put('top',topHTML()); put('tools',toolsHTML()); drawCal(); drawDeck(); drawSay(); renderLayer(); fitScene(); drawMarks(); }
 
 // ---------- the bar at the top: both gardeners and what they have ----------
@@ -54,7 +54,7 @@ function walkCal(f){ if(!calDay) return; calDay[f.w]=f.to; const p=$('#pin'+f.w)
 
 // ---------- wishes ----------
 function toolsHTML(){ const G0=E.geo(V.roof); return V.wishes.map(q=>{ const W=E.WISH[q.k], c=w=>{ if(q.by.includes(w)) return `<b class="${w} ok">${ic('tick')}${V.P[w].got.find(g=>g.k===q.k).n}</b>`; return `<b class="${w}">${Math.min(...W.now(V.P[w],G0))}</b>`; }, need=W.now(V.P.A,G0)[1];
-  return `<button class="wi ${q.by.length?'got':''} ${ui.info&&ui.info.q===q.k?'open':''}" data-act="wish" data-q="${q.k}">${ic('wish')}<span>${esc(W.name)}</span>${c('A')}${c('B')}<i>of ${need}</i></button>`; }).join(''); }
+  return `<button class="wi ${q.by.length?'got':''} ${ui.info&&ui.info.q===q.k?'open':''}" data-act="wish" data-q="${q.k}">${ic('wish')}<span>${esc(W.name)}</span><u>${c('A')}${c('B')}<i>of ${need}</i></u></button>`; }).join(''); }
 
 // ---------- what a line of words above the market says ----------
 function sayText(){
@@ -83,7 +83,7 @@ function infoHTML(){
     if(s.k==='bed'){ const b=BEDS[s.id], at=selAt(), no=!q&&selWhy(); return (q?planHTML(q):`<div class="pr"><i class="ch same">${ic('honey')}<s>${V.P[w].honey}</s><small>honey</small></i><i class="ch same">${ic('day')}<s>${V.P[w].day}</s><small>day</small></i><i class="nx bad">${esc(no||'Find a place for it')}</i></div>`)+linesHTML(deep('bed',V,w,at,s.ok?{o:s.o,c:s.c}:null))+(prefs.explain?'':`<p>${E.pl(b.size,'square')} of ${E.FLOWERS[b.f]}.</p>`); }
     if(s.k==='rest') return (q?planHTML(q):'')+linesHTML(deep('rest',V,w))+(prefs.explain?'':'<p>Rest to the day after your neighbour’s, 1 honey a day.</p>');
     if(s.k==='pot') return `${q&&s.c!=null?planHTML(q):'<p>Tap a bare square. A flower pot fills the holes no bed can.</p>'}${linesHTML(deep('pot',V,w,s.c))}`; }
-  if(i){ const t={wish:()=>[esc(E.WISH[i.q].name),deep('wish',V,w,i.q)],score:()=>[V.over?'The score':`If it ended now: ${isMe(i.w)?'you':nm(i.w)}`,scoreLines(i.w)],square:()=>[`${isMe(i.w)?'Your roof':nm(i.w)+'’s roof'}`,deep('square',V,i.w,i.c)],day:()=>[`Day ${i.d}`,deep('day',V,i.d)]}[i.k](); return `<h4>${t[0]}${close}</h4>${linesHTML(t[1])}`; }
+  if(i){ const t={wish:()=>[esc(E.WISH[i.q].name),deep('wish',V,w,i.q)],score:()=>[isMe(i.w)?'Your points':`${nm(i.w)}’s points`,scoreLines(i.w)],square:()=>[`${isMe(i.w)?'Your roof':nm(i.w)+'’s roof'}`,deep('square',V,i.w,i.c)],day:()=>[`Day ${i.d}`,deep('day',V,i.d)]}[i.k](); return `<h4>${t[0]}${close}</h4>${linesHTML(t[1])}`; }
   if(ui.tips) return tipsHTML(close);
   if(V.over){ const x=solo()||isNet()&&!isTable()&&!shared()?w:V.over.win; return `<h4>${isMe(x)?'Your summer':nm(x)+'’s summer'}</h4>${linesHTML(scoreLines(x))}`; }
   const was=stack&&stack.length>1&&stack[stack.length-2], a=lastAct(), l=was&&a&&!playing&&V.by?deep('why',was,a,V):[]; if(l.length) return `<h4>${isMe(V.by)?'Your last move':nm(V.by)+'’s last move'}</h4>${linesHTML(l)}`;
@@ -109,6 +109,8 @@ function drawDeck(){ if(!V) return; const m=$('#mk'), keep=m?m.scrollLeft:0; if(
 
 // ---------- where the roofs may be: between the wishes and the market ----------
 let frameK=''; const below=e=>{ const r=e.getBoundingClientRect(); return r.height?r.bottom:0; };
+// the title picture: under the title, above the buttons (beside them on a wide screen)
+function fitHome(){ const h=$('#home'), c=h.querySelector('.col'), t=h.querySelector('.tag'); if(!c||!t) return; const cr=c.getBoundingClientRect(), y=Math.round(t.getBoundingClientRect().bottom+h.scrollTop+6), two=cr.left>innerWidth*.35, f=two?{x:0,y,w:Math.round(cr.left-8),h:innerHeight-y,wide:true}:{x:0,y,w:innerWidth,h:Math.round(cr.top+h.scrollTop-y-8),wide:false}, k='home'+JSON.stringify(f); if(k===frameK) return; frameK=k; try{ WD.frame(f); }catch(e){ console.warn(e); } }
 function fitScene(jump){ if(ui.home||!V) return; const y=$('#yard').getBoundingClientRect(), t=$('#tools').children.length?below($('#tools')):y.top, l=$('#say'), lr=l.getBoundingClientRect(), b=l.classList.contains('les')?Math.min(y.bottom,lr.top):y.bottom, sb=window.__sbox||{}, x=Math.max(0,y.left), r=y.right-(wide()?0:0);
   const f={x:Math.round(x),y:Math.round(t),w:Math.round(r-x),h:Math.round(b-t),wide:lookAt()==='both'}, k=JSON.stringify(f)+innerWidth+'x'+innerHeight; if(k===frameK&&!jump) return; frameK=k; try{ WD.frame(f); }catch(e){ console.warn(e); } lookK=''; aimView(true); }
 

@@ -9,7 +9,7 @@ const COACH = (() => {
 const {W,BEDS,RULE,WISH,pl} = E, opp = E.opp, T = AI.T, L = AI.LEVELS[AI.LEVELS.length-1];
 const X = {near:2.5, nearPot:1.5, list:3, rivals:4, pots:8, late:.25, early:.6};      // near: ideas further behind than this aren't worth reading
 // how much a reason gains when things a few moves on bear it out
-const LATER = {wish:.5,deny:.5,near:.3,again:.3,hives:.3,price:.3,full:.3,days:.3,gift:.2,harvest:.2,single:.2,fill:.15,nook:.1,one:.1,corner:.1,room:.1};
+const LATER = {wish:.5,deny:.5,near:.3,again:.3,hives:.3,price:.3,full:.3,days:.3,gift:.2,harvest:.2,single:.2,fill:.15,nook:.1,one:.1,corner:.1,room:.1,keep:.05};
 const half = n => n/RULE.point;                                          // honey (or a day in the sun) in points
 
 // ---------- the words ----------
@@ -58,7 +58,8 @@ function facts(S,w,x,all,G){
     if(!bare) add('full','ground',better+n*.5,n===1?'It covers your last bare square, so no weeds grow at all.':`It covers your last ${n} bare squares, so no weeds grow at all.`,{n});
     else if(whole&&n>1) add('fill','ground',better+.4,whole.length===n?`It fills a gap of ${n} squares exactly, so no weeds can grow there.`:`It closes a gap of ${pl(whole.length,'square')} for good.`,{n:whole.length});
     else if(whole) add('single','ground',better+.6,left<X.late?`Filling this single square saves you ${RULE.bare+RULE.patch} points of weeds.`:'No bed fits on a single square, so only a pot can fill it.',{n:1});
-    else { const a=dead(p.grid,G).filter(c=>x.cells.includes(c)).length; if(a&&dead(y.grid,G).length<dead(p.grid,G).length) add('nook','ground',better,x.b?`It fills ${a===1?'a narrow corner':`${a} narrow corners`} that few beds can reach.`:'Three of its four sides are closed, so few beds could ever use it.',{n:a});
+    else { const a=dead(p.grid,G).filter(c=>x.cells.includes(c)).length; if(x.b&&a&&dead(y.grid,G).length<dead(p.grid,G).length) add('nook','ground',better,`It fills ${a===1?'a narrow corner':`${a} narrow corners`} that few beds can reach.`,{n:a});
+      if(!x.b&&x.shut===3) add('nook','ground',Math.max(.6,better),'Three of its four sides are closed, so few beds could ever use it.',{n:3});
       if(!x.b&&x.shut===2) add('corner','ground',.3,'Two of its four sides are closed, so a pot here is hardly in the way of other beds.',{n:2});
       if(n1===1&&(x.b||n0.length>1)) add('one','ground',Math.max(0,better)+.05,`What stays bare hangs together, one patch of ${bare} squares.`,{n:bare}); } };
   if(x.b){ const b=x.b, h=E.harvests(S,p.day,D), sum=b.hives*h, days=y.day-p.day;
@@ -135,9 +136,9 @@ function* think(S,out){
   const ideas=found.filter((x,i)=>found.findIndex(y=>y.k===x.k)===i), top=ideas.slice(0,X.rivals);
   for(const x of top){ const f=yield* follow(x.Y,w,L.d-1,x.l); x.path=f.path; x.end=f.end; x.bal=balance(f.end,w,G); yield; }
   const slow=top.filter(x=>x.b).map(x=>x.Y.P[w].day-p.day); for(const x of top){ x.slow=slow.length?slow.reduce((a,b)=>a+b,0)/slow.length:0; x.facts=facts(S,w,x,found,G); yield; }
-  const pick=top.filter(x=>top[0].v-x.v<=(S.pots?X.nearPot:X.near)).slice(0,X.list), used=[];
+  const pick=top.filter((x,i)=>top[0].v-x.v<=(S.pots?X.nearPot:X.near)&&!(i&&x.k==='open')).slice(0,X.list), used=[], tight=S.pots?G.cells.filter(c=>!p.grid[c]&&G.nb[c].filter(y=>G.open[y]&&!p.grid[y]).length===1).length:0;
   for(const x of pick){ x.why=reason(S,x,top.filter(y=>y!==x),used); used.push(x.why.t); }
-  const vs=S.pots?versusPot:versus, labels=[]; for(const x of pick){ let t; if(x.b){ const n=called(S,x.b.id).n; t=short(`Take the ${n} for ${x.b.cost} honey`,`Take the ${n}, ${x.b.cost} honey`); } else if(S.pots){ t=x.k==='single'?'Put the pot in the single gap':x.k==='nook'?'Put the pot in the narrow corner':`Put the pot in ${x.at}`; if(labels.includes(t)) t=`Put the pot in ${x.at}`; } else { const n=x.Y.P[w].day-p.day; t=`Rest ${pl(n,'day')} for ${n} honey`; } labels.push(t); x.label=t; }
+  const vs=S.pots?versusPot:versus, labels=[]; for(const x of pick){ let t; if(x.b){ const n=called(S,x.b.id).n; t=short(`Take the ${n} for ${x.b.cost} honey`,`Take the ${n}, ${x.b.cost} honey`); } else if(S.pots){ t=x.k==='single'?'Put the pot in a single gap':x.k==='nook'&&tight<2?'Put the pot in the narrow corner':`Put the pot in ${x.at}`; if(labels.includes(t)) t=`Put the pot in ${x.at}`; } else { const n=x.Y.P[w].day-p.day; t=`Rest ${pl(n,'day')} for ${n} honey`; } labels.push(t); x.label=t; }
   const list=pick.map((x,i)=>{ const gap=pick[0].v-x.v, others=i?[pick[0]]:pick.slice(1); let m=[treatLine(S,w,x)];
     if(i) m.push(behind(gap)); else if(!others.length){ if(top.length>1){ const g=Math.floor(top[0].v-top[1].v); m.push(vs(S,w,top[1],x,G)); if(g>0) m.push(`Everything else comes out at least ${pl(g,'point')} behind.`); } else if(S.pots) m.push(found.length>1?versusPot(S,w,found[1],x,G):'It’s your only bare square.'); else m.push(...alone(S,w,x)); } for(const y of others) m.push(vs(S,w,y,x,G));
     m=m.filter(t=>t&&t!==x.why.t); return {a:x.a,label:x.label,why:x.why.t,more:m.slice(0,3),k:x.why.k,n:x.why.n,gap,dbg:x}; });

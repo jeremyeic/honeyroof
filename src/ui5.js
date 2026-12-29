@@ -88,7 +88,7 @@ function setView(k){ const kind=k==='flat'?'flat':'garden'; if(kind===viewKind) 
   let v=VIEWS[kind]; const old=$('#view'), c=v?v.c:viewKind?document.createElement('canvas'):old; if(c!==old){ c.id='view'; c.setAttribute('aria-hidden','true'); old.removeAttribute('id'); old.replaceWith(c); }
   if(!v){ try{ mod.init(c,{gfx:prefs.gfx,still:RM,onMove:()=>{}}); v=VIEWS[kind]={c,mod}; }catch(e){ console.warn(e); if(kind==='flat') return false; if(c!==old||old.isConnected){ const n=document.createElement('canvas'); n.id='view'; n.setAttribute('aria-hidden','true'); c.removeAttribute('id'); c.replaceWith(n); } viewKind=''; return setView('flat'); } mod.onThumb=id=>{ if(WD===mod) fillThumbs(id); }; }
   if(viewKind&&VIEWS[viewKind]){ try{ WD.pause(true); }catch(_){} } viewKind=kind; WD=mod; WD.pause(document.hidden); WD.resize(); frameK=lookK=last.marks=''; if(V&&!ui.home){ WD.sync(model(V),{quiet:true}); fitScene(true); aimView(true); showGhost(); drawMarks(); } else WD.home(true); fillThumbs(); return true; }
-const relayout=()=>{ WD.resize(); requestAnimationFrame(()=>{ if(!ui.home&&V){ render(); fitScene(true); showGhost(); } else fillThumbs(); }); };
+const relayout=()=>{ WD.resize(); requestAnimationFrame(()=>{ if(!ui.home&&V){ render(); fitScene(true); showGhost(); } else { frameK=''; fitHome(); fillThumbs(); } }); };
 
 // ---------- start ----------
 window.__openSaved=id=>{ if(!games[id]) return false; ui.sheet=null; ui.over=false; if(!ui.home) goHome(); return openGame(id); };

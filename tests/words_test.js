@@ -104,4 +104,28 @@ if(typeof DEEP!=='undefined'&&(!only||only==='deep')){
   ok(pos>=300,`only ${pos} positions`); ok(Object.keys(roofs).length===16,'every roof with and without wishes: '+Object.keys(roofs)); for(const k in seen) ok(seen[k]>=5,`only ${seen[k]} times: ${k}`);
   print(`explain everything: ${pos} positions on ${new Set(Object.keys(roofs).map(k=>k[0])).size} roofs, ${((Date.now()-t0)/1000).toFixed(1)} s, a placed bed takes ${slow.toFixed(2)} ms`); print('  '+Object.keys(seen).map(k=>k+' '+seen[k]).join(', '));
 }
+// ---------- the numbers in a sentence, and the facts beside them ----------
+// `now` lists every number of the sentence in its order. true stands for a fact that isn't a number: it has to be true, and it isn't in the sentence
+function told(say,now,m){ if(!Array.isArray(now)){ ok(false,m+': no numbers to check'); return; } ok(now.filter(x=>typeof x==='boolean').every(x=>x),`${m}: a fact is no longer true: ${now}`); const v=now.filter(x=>typeof x!=='boolean'); ok(v.every(x=>Number.isFinite(x))&&same(v,nums(say)),`${m}: the engine says ${v}: ${plain(say)}`); }
+const sentences=t=>(plain(t).match(/[.?!](?=\s|$)/g)||[]).length, MARKS=/\{(honey|day|hive|treat|pot|bare|wish|cat)\}/g;
+const BANNED=/undefined|NaN|\bnull\b|Infinity|\[object|\$\{|phone|\btiles?\b|polyomino|\bincome\b|\btempo\b|\bpiece|!|\bshe\b|\bhe\b|\bhis\b|\bher\b/i;
+
+// ---------- the lessons ----------
+if(typeof LESSONS!=='undefined'&&(!only||only==='lessons')){
+  const AT=['roof','other','market','rest','cal','wishes','honey','hives','treats','undo','go','turn','score',null,...[0,1,2,3,4,5].map(i=>'bed'+i)], used={}; let many=0;
+  const act=(S,a,m)=>{ const y=E.why(S,a); ok(!y,`${m}: not allowed, ${y}: ${JSON.stringify(a)}`); return y?null:E.apply(S,a); };
+  // from step k on. Where the player may choose the place, every place is tried and the rest of the lesson has to hold for each
+  function on(L,S,k,m0,brief){ for(;k<L.steps.length;k++){ const s=L.steps[k], m=`${m0} step ${k+1}`; if(!S) return; told(s.say,s.now(S),m); if(s.want){ const a=s.want; ok(S.cur===L.seat&&!S.over,m+': it has to be the player’s turn'); ok(!!S.pots===(a.t==='pot'),m+': a pot first');
+        ok(a.t==='rest'?s.at==='rest':a.t==='pot'?s.at==='roof':s.at==='bed'+a.i,m+': points somewhere else: '+s.at); if(a.t==='bed'){ ok(!!s.place&&E.fits(S,L.seat,E.stall(S,a.i),s.place.o,s.place.c),m+': the glowing squares don’t fit'); if(a.c!=null) ok(a.o===s.place.o&&a.c===s.place.c,m+': glows in another place than it wants'); } if(a.t==='pot') ok(!!s.place&&s.place.c===a.c,m+': the glowing square');
+        const after=x=>(s.reply||[]).reduce((X,b,i)=>X&&(ok(X.cur!==L.seat,m+': the neighbour moves out of turn'),act(X,b,`${m} reply ${i+1}`)),act(S,x,m));
+        if(a.t==='bed'&&a.c==null&&!brief){ for(const p of E.spots(S,L.seat,E.stall(S,a.i))){ many++; on(L,after({...a,...p}),k+1,`${m0} with bed ${a.i} at ${p.o}/${p.c}`,true); } }
+        S=after(a.t==='bed'?{...a,o:s.place.o,c:s.place.c}:a); }
+      else { ok(!s.place,m+': glows, but asks for nothing'); for(const b of s.reply||[]) S=S&&act(S,b,m); } } if(S&&L.id==='end') ok(!!S.over,m0+': plays to the very end'); else ok(S&&!S.over,m0+': the summer goes on'); return S; }
+  ok(LESSONS.length>=3&&LESSONS.length<=4&&new Set(LESSONS.map(l=>l.id)).size===LESSONS.length,'3 or 4 lessons');
+  for(const L of LESSONS){ const m='lesson '+L.id; ok(L.title&&L.sub&&L.gid&&!BANNED.test(L.title+L.sub),m+': title'); ok(L.steps.length>=5&&L.steps.length<=9,m+': 5 to 9 steps, not '+L.steps.length); ok(L.steps.filter(s=>s.want).length>=2,m+': something to do');
+    let S=E.newGame({gid:L.gid,roof:L.roof,x:L.x}); (L.start||[]).forEach((a,i)=>{ S=S&&act(S,a,`${m} start ${i+1}`); }); if(!S) continue; ok(S.cur===L.seat,m+': begins on the player’s turn');
+    L.steps.forEach((s,i)=>{ const x=`${m} step ${i+1}`; used[s.at]=1; ok(AT.includes(s.at),x+': points nowhere: '+s.at); ok(sentences(s.say)>=1&&sentences(s.say)<=2,`${x}: ${sentences(s.say)} sentences`); ok(plain(s.say).length<=175,`${x}: ${plain(s.say).length} characters`); ok(!BANNED.test(s.say),x+': a word that must not be there: '+s.say); ok(Array.isArray(s.reply),x+': reply is a list'); ok('want' in s&&typeof s.now==='function',x+': complete'); });
+    on(L,S,0,m,false); }
+  print(`lessons: ${LESSONS.length}, ${LESSONS.map(l=>l.steps.length).join(' + ')} steps, ${many} other places for the beds that may go anywhere`);
+}
 print(n+' checks'); print(bad?bad+' FAILED':'all passed');
