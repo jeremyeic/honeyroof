@@ -50,7 +50,7 @@ const EX = {
     now:(a,b)=>[b.fx.find(f=>f.k==='bed').i+1,a.P.A.treats-b.P.A.treats,a.P.A.treats,bed(a,4).cost,FLOWERS[bed(a,4).f]==='poppy'&&bed(a,4).size===2&&a.P.A.honey-b.P.A.honey===bed(a,4).cost]},
   // a whole game, to its end: every point of both
   score:{game:{gid:'last-days-341',roof:'h',x:0}, acts:acts('b030k b000j r b201i b0101 r r p0s r r b2104 p0m b100u r r b000c b001a b101i r b521d r b0000 r b170i p1n b2401 r b130i b0611'),
-    rows:[['Honey','14: +7','4: +2'],['Wishes','5 and 2: +7','5: +5'],['Treats left','1: +1','2: +2'],['Bare squares','6: −6','5: −5'],['Patches','3: −6','1: −2'],['Together','<b>3</b>','<b>2</b>']],
+    rows:[['Honey','14: +7','4: +2'],['Wishes','5 and 2: +7','5: +5'],['Treats left','1: +1','2: +2'],['Bare squares','6: −6','5: −5'],['Patches','3: −6','1: −2'],['Total','<b>3</b>','<b>2</b>']],
     say:'You win, 3 to 2. Your neighbour had fewer bare squares and fewer patches, but you granted 2 wishes and saved more honey.',
     now:(a,b)=>{ const s=w=>b.over[w], q=w=>b.P[w].got.map(g=>g.n), r=w=>[[s(w).left,s(w).honey],[...q(w),s(w).wish],[s(w).treat,s(w).treat*RULE.treat],[s(w).bare,-s(w).bare*RULE.bare],[s(w).patches,-s(w).patches*RULE.patch],[s(w).sum]], A=r('A'), B=r('B'); return [...A.flatMap((x,i)=>[...x,...B[i]]),s('A').sum,s('B').sum,q('A').length,b.over.win==='A'&&s('B').bare<s('A').bare&&s('B').patches<s('A').patches&&s('A').left>s('B').left]; }},
 };
@@ -167,10 +167,10 @@ const SECTIONS = [
   `<b>Move it:</b> drag it, or tap the square where you want it.`,
   `<b>Turn it:</b> tap the bed on your roof, or press <b>Turn</b>.`,
   `<b>Flip it:</b> press <b>Flip</b>.`,
-  `<b>Put it back:</b> tap it again in the market.`)
+  `<b>Put it back:</b> tap the small cross on its card in the market.`)
   +p(`Green squares mean it fits, red ones mean it doesn’t. Above the buttons you see your honey, day and bare squares before and after, and who goes next. While it’s your neighbour’s turn, you can already try beds for your own.`,
   `To rest, press <b>Rest</b>, and once more to agree. For a flower pot, tap a bare square and press <b>Put the pot here</b>. To see your neighbour’s roof, tap it.`)
-  +h4('With a keyboard')+table(['Key','What it does'],[['1 to 6','Choose a bed'],['Arrows','Move it'],['R','Turn it'],['F','Flip it'],['Enter','Plant it, or rest'],['Esc','Put it back'],['U or Z','Undo']])+p(`With a mouse, the wheel turns the bed and the right button flips it.`)],
+  +h4('With a keyboard')+table(['Key','What it does'],[['1 to 6','Choose a bed'],['Arrows','Move it'],['R','Turn it'],['F','Flip it'],['Enter','Plant it, or rest'],['Esc','Put it back, or skip your neighbour’s turn'],['U or Z','Undo']])+p(`With a mouse, the wheel turns the bed and the right button flips it.`)],
 
 ['undo','Undo',()=>p(
   `<b>Undo</b> takes back your last move, until your neighbour has made one. Against the computer it goes back to before your own last move, so you can try something else.`,
@@ -178,7 +178,8 @@ const SECTIONS = [
 
 ['help','Suggestions and explanations',()=>p(
   `<b>What can I do?</b> gives you a few good ideas for this turn, each with its reason. Tap one to see it on your roof. A small lamp also marks a good bed in the market. Suggestions only show you things: you always make the move yourself.`,
-  `<b>Explain everything</b> tells you what each bed, day, wish and square means for you, right where you tap. It’s on when you start.`,
+  `<b>Explain everything</b> tells you what each bed, day, wish and square means for you, right where you tap. It’s on when you start. When there’s more to read than fits, a small arrow opens the rest.`,
+  `When your neighbour has moved, the words under the market say what they did. <b>All moves</b> beside it lists the whole summer. <b>Skip</b> takes you straight to your own turn.`,
   `In <b>Settings</b> you can turn off the lamp and the explanations. The four lessons on the first screen show you the game one step at a time.`)],
 
 ['ways','Ways to play',()=>ul(

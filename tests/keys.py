@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); fails = []
 def check(n, ok, d=''): print(('ok   ' if ok else 'FAIL ') + n + ('' if ok else f'  {d}'), flush=True); ok or fails.append(n)
 with sync_playwright() as p:
-    b = p.chromium.launch(channel='chrome'); c = b.new_context(viewport={'width': 1280, 'height': 800}); c.add_init_script("localStorage.setItem('honeyroof.prefs','{\"fast\":true,\"view\":\"flat\",\"fx\":false,\"music\":false}')")
+    b = p.chromium.launch(channel='chrome'); c = b.new_context(viewport={'width': 1280, 'height': 800}); c.add_init_script("localStorage.setItem('honeyroof.prefs','{\"fast\":true,\"seen\":{\"intro\":1},\"view\":\"flat\",\"fx\":false,\"music\":false}')")
     errs = []; pg = c.new_page(); pg.on('pageerror', lambda e: errs.append(str(e))); pg.goto('file://' + R + '/index.html'); pg.wait_for_function('()=>window.__HR'); pg.evaluate("__HR.DO.local()"); pg.wait_for_function('()=>__HR.live()&&!__HR.playing'); pg.wait_for_timeout(500)
     ev = pg.evaluate; sel = lambda: ev("(()=>{const s=__HR.ui.sel;return s&&{k:s.k,id:s.id,o:s.o,c:s.c,i:s.i,ok:!!s.ok}})()"); key = lambda k: (pg.keyboard.press(k), pg.wait_for_timeout(120))
     n = lambda: ev("__HR.G.moves.length")

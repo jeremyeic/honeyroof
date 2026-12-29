@@ -11,7 +11,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self): hits.append(self.path); super().do_GET()
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(H, directory=T)); threading.Thread(target=srv.serve_forever, daemon=True).start(); U = f'http://127.0.0.1:{srv.server_address[1]}/index.html'
-P0 = "localStorage.getItem('honeyroof.prefs')||localStorage.setItem('honeyroof.prefs','{\"fast\":true,\"view\":\"flat\",\"fx\":false,\"music\":false}');"
+P0 = "localStorage.getItem('honeyroof.prefs')||localStorage.setItem('honeyroof.prefs','{\"fast\":true,\"view\":\"flat\",\"fx\":false,\"music\":false,\"seen\":{\"intro\":1}}');"
 PLAY = "async k=>{const H=__HR,w=m=>new Promise(r=>setTimeout(r,m));let n=0;while(n<k&&!H.S.over){if(H.playing||!H.live()){await w(20);continue;}H.act(H.AI.choose(H.S,1));n++;await w(20);}while(H.playing)await w(30);await w(500);return H.G.gid;}"
 with sync_playwright() as p:
     b = p.chromium.launch(channel='chrome'); c = SC.context(b, 'iphone', service_workers='block'); c.add_init_script("if(!/applist/.test(location.search)){" + P0 + "}"); c.route('**/*', lambda r: r.continue_() if '127.0.0.1' in r.request.url else r.abort()); errs = []

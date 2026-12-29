@@ -25,7 +25,7 @@ class Hand:
         time.sleep(.06); s.t('End')
 def game(b, size, flat, touch, seed):
     w, h = SIZES[size]; rnd = random.Random(seed); ctx = b.new_context(viewport={'width': w, 'height': h}, has_touch=touch, service_workers='block'); errs = []
-    ctx.add_init_script("localStorage.setItem('honeyroof.prefs','{\"fast\":true,\"fx\":false,\"music\":false,\"view\":\"%s\",\"roof\":\"%s\"}')" % ('flat' if flat else 'garden', rnd.choice('abcdefgh')))
+    ctx.add_init_script("localStorage.setItem('honeyroof.prefs','{\"fast\":true,\"seen\":{\"intro\":1},\"fx\":false,\"music\":false,\"view\":\"%s\",\"roof\":\"%s\"}')" % ('flat' if flat else 'garden', rnd.choice('abcdefgh')))
     pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e) + (e.stack or '')[:300])); pg.goto(URL); pg.wait_for_function('()=>!!window.__HR'); H = Hand(pg, touch); used = {}
     ev = lambda x: pg.evaluate('()=>{const X=window.__HR;return ' + x + '}')
     def wait(x, t=20):

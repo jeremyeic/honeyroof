@@ -12,7 +12,7 @@ rel = serve_relay(0); LIVE = os.environ.get('LIVE') == '1'
 URL = 'https://jeremyeic.github.io/honeyroof/index.html' if LIVE else f'http://127.0.0.1:{site.server_address[1]}/index.html'
 PACE = float(os.environ.get('PACE', '.7')); FAILS, ERRS = [], []
 def check(n, ok, d=''): print(('ok   ' if ok else 'FAIL ') + n + ('' if ok else f'  {d}'), flush=True); ok or FAILS.append(n)
-PREFS = '"fast":true,"view":"flat","fx":false,"music":false,"coach":false'       # the flat view: many pages at once, so no 3D
+PREFS = '"fast":true,"view":"flat","fx":false,"music":false,"coach":false,"seen":{"intro":1}'       # the flat view: many pages at once, so no 3D
 class Dev:
     def __init__(s, b, name, prefs=''):
         s.ctx = b.new_context(viewport={'width': 393, 'height': 852}, has_touch=True, service_workers='block', reduced_motion='reduce'); s.name = name
@@ -103,7 +103,7 @@ def t_solo(b):
         a.tap('[data-act=solosheet]'); a.tap(f'[data-act=solo][data-l="{l}"]'); a.wait('X.live()'); play([a]); check(f'a whole game against level {l + 1}', a.ev('!!X.S.over') and a.wait('document.querySelector(".fin")')); a.tap('.fin [data-act=home]')
     check('finished games are in the list', a.p.locator('.sv .gl').count() == 3); n = a.ev('Object.keys(X.games).length'); a.tap('[data-act=gdel]'); a.tap('[data-act=confirmok]'); check('and can be deleted', a.ev('Object.keys(X.games).length') == n - 1)
 def t_take(b):
-    a = Dev(b, 'Ann'); a.tap('[data-act=solosheet]'); a.tap('[data-act=solo][data-l="1"]'); a.wait('X.live()'); play([a], 'X.G.moves.length>5'); h, n = a.ev('X.P.stateHash(X.S)'), a.ev('X.S.P[X.mine(X.S)].log&&0')
+    a = Dev(b, 'Ann'); a.tap('[data-act=solosheet]'); a.tap('[data-act=solo][data-l="1"]'); a.wait('X.live()'); play([a], 'X.G.moves.length>5'); a.wait('X.live()', 30); h = a.ev('X.P.stateHash(X.S)')
     a.ev(MOVE); a.wait('X.live()||X.S.over', 30); a.tap('[data-act=undo]'); check('undo against the computer comes back to your own last turn', a.wait(f'X.live()&&X.P.stateHash(X.S)==="{h}"'), where(a))
     a.p.close(); a.open(); check('and survives closing the page', a.wait('X.live()') and a.ev('X.P.stateHash(X.S)') == h)
 def t_lessons(b):
