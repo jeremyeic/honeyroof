@@ -1,0 +1,2 @@
+for(const R of E.ROOFS){ const G=E.geo(R.id); print(R.id,R.name,'open',G.cells.length,'solid',G.solid.length,'corners',G.corners.length,'around',G.around.length,'lawns',G.lawn.length,'wishes',E.WISHES.filter(k=>E.WISH[k].on(G)).join()); }
+let t=Date.now(),m=0; for(let g=0;g<200;g++){ let S=E.newGame({gid:'t'+g,roof:E.ROOFS[g%8].id}); while(!S.over){ const l=E.legal(S); S=E.apply(S,l[(g*7+S.v*13)%l.length]); m++; } } print('moves',m,'ms',Date.now()-t);
