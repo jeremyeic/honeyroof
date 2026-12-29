@@ -68,8 +68,21 @@ def t_skip(b):         # Skip and Escape run through the computer's turns; Undo 
         check(f'{w}: my turn again', ok and time.time() - t < 5, (round(time.time() - t, 1), a.ev('[X.playing,X.S.cur,X.G.moves.length]')))
     check('enough turns to skip', n >= 6, n)
 def t_newcomer(b):     # the very first game: three lines, and a lesson if you'd rather
-    a = Dev(b, 'New'); a.p.evaluate("localStorage.setItem('honeyroof.prefs','{\"view\":\"flat\",\"fast\":true,\"fx\":false,\"music\":false}')"); a.p.close(); a.ctx.close(); a = Dev(b, 'New', ',"seen":{}'); solo(a); check('the first game explains itself', 'How it goes' in a.p.inner_text('#lsheet')); a.tap('[data-act=showme]'); check('Show me first opens a lesson', a.wait('X.G.lesson') and a.ev('Object.keys(X.games).length') == 0)
+    a = Dev(b, 'New'); a.p.evaluate("localStorage.setItem('honeyroof.prefs','{\"view\":\"flat\",\"fast\":true,\"fx\":false,\"music\":false}')"); a.p.close(); a.ctx.close(); a = Dev(b, 'New', ',"seen":{}'); a.tap('[data-act=solosheet]'); a.tap('[data-act=solo][data-l="0"]'); a.wait('X.ui.sheet'); check('the first game explains itself', 'How it goes' in a.p.inner_text('#lsheet')); a.tap('[data-act=showme]'); check('Show me first opens a lesson', a.wait('X.G.lesson') and a.ev('Object.keys(X.games).length') == 0)
     a.ev('X.DO.home()'); solo(a); check('it explains itself only once', a.ev('!X.ui.sheet'))
+    for k in range(25):    # a first game that the computer begins
+        a.ev('(X.DO.home(),X.prefs.seen={})'); a.tap('[data-act=solosheet]'); a.tap('[data-act=solo][data-l="0"]'); a.wait('X.ui.sheet')
+        if a.ev('X.S.cur===X.G.ai.seat'): break
+    n = a.ev('Object.keys(X.games).length'); time.sleep(2.5); check('the computer waits until that is read', a.ev('X.G.moves.length') == 0 and a.ev('X.S.cur===X.G.ai.seat')); a.tap('[data-act=showme]')
+    check('and that game is gone when the lesson is chosen', a.wait('X.G.lesson') and a.ev('Object.keys(X.games).length') == n - 1); a.ev('(X.DO.home(),X.prefs.seen={})')
+    for k in range(25):
+        a.tap('[data-act=solosheet]'); a.tap('[data-act=solo][data-l="0"]'); a.wait('X.ui.sheet')
+        if a.ev('X.S.cur===X.G.ai.seat'): break
+        a.ev('(X.DO.home(),X.prefs.seen={})')
+    a.tap('#lsheet [data-act=close]'); check('or it begins once the sheet is closed', a.wait('X.G.moves.length>0', 6))
+def t_when(b):         # opening a game, or saving it again, is no change; a move is
+    a = Dev(b, 'W'); solo(a); a.ev(MOVE); a.wait('X.live()||X.S.over', 20); g = a.ev('X.G.gid'); u = a.ev('X.G.updated'); time.sleep(.3); a.ev('X.DO.home()'); a.tap(f'[data-act=gopen][data-g="{g}"]'); a.wait('X.live()'); a.p.reload(); a.wait('window.__HR&&X.games')
+    check('opening a game leaves its time alone', a.ev(f'X.games["{g}"].updated') == u, (u, a.ev(f'X.games["{g}"].updated'))); a.ev('X.ui.home') and a.tap(f'[data-act=gopen][data-g="{g}"]'); a.wait('X.live()'); a.ev(MOVE); check('a move does not', a.wait(f'X.games["{g}"].updated>{u}', 5))
 def t_mouse(b):        # a mouse button let go where the page can't see it
     a = Dev(b, 'M'); a.tap('[data-act=local]'); a.wait('X.live()'); r = a.p.evaluate("(()=>{const e=document.querySelector('#mk .bed:not(.dear)').getBoundingClientRect();return [e.x+e.width/2,e.y+e.height/2]})()"); a.p.evaluate("([x,y])=>{const e=document.elementFromPoint(x,y),f=(t,o)=>e.dispatchEvent(new PointerEvent(t,Object.assign({bubbles:true,pointerId:9,pointerType:'mouse',clientX:x,clientY:y},o)));f('pointerdown',{button:0,buttons:1});f('pointermove',{clientX:x,clientY:y-60,buttons:1,button:-1});f('pointermove',{clientX:x,clientY:y-200,buttons:0,button:-1});f('pointermove',{clientX:x+80,clientY:y-300,buttons:0,button:-1});}", r); time.sleep(.3); check('the bed stops following', not a.p.evaluate("document.body.classList.contains('dragging')")); check('and nothing was planted', a.ev('X.G.moves.length') == 0)
 

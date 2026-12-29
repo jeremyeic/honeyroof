@@ -95,7 +95,7 @@ function after(){                                         // things that wait un
 }
 // The computer thinks in slices of a few milliseconds, so nothing on the screen stutters. How far it looks is counted in positions, not in time: the same table, the same move.
 function slices(job,g,s,done){ const go=()=>{ if(G!==g||S!==s||ui.home) return; let fin; try{ fin=job.step(7); }catch(e){ console.warn(e); return; } if(fin) done(job); else aiT=setTimeout(go,0); }; aiT=setTimeout(go,0); }
-function aiTurn(){ const g=G, s=S, t0=performance.now(), least=hurry?0:(RM?500:700)*(prefs.fast?.5:1); slices(AI.start(s,g.ai.level),g,s,job=>{ aiT=setTimeout(()=>{ if(G===g&&S===s&&!ui.home) commit(P.encode(job.best)); },Math.max(0,least-(performance.now()-t0))); }); }
+function aiTurn(){ const g=G, s=S, t0=performance.now(), least=hurry?0:(RM?500:700)*(prefs.fast?.5:1); slices(AI.start(s,g.ai.level),g,s,job=>{ const go=()=>{ if(G!==g||S!==s||ui.home) return; if(ui.sheet&&ui.sheet.k==='intro') aiT=setTimeout(go,250); else commit(P.encode(job.best)); }; aiT=setTimeout(go,Math.max(0,least-(performance.now()-t0))); }); }
 // what the coach says about the position on the table, worked out once
 function thinkHint(asked){ if(!prefs.coach&&!asked&&!ui.tips||typeof COACH==='undefined'||isTable()||!live()||ui.hint&&ui.hint.s===S) return; const g=G, s=S; ui.hint=null; slices(COACH.start(s),g,s,job=>{ ui.hint={s,list:job.list}; drawSay(); drawDeck(); }); }
 

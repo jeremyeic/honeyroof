@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Honeyroof">
-<meta name="build" content="20261229-0807-bcc7dc81">
+<meta name="build" content="20261229-0844-63ed9e77">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -3470,7 +3470,7 @@ function after(){                                         // things that wait un
 }
 // The computer thinks in slices of a few milliseconds, so nothing on the screen stutters. How far it looks is counted in positions, not in time: the same table, the same move.
 function slices(job,g,s,done){ const go=()=>{ if(G!==g||S!==s||ui.home) return; let fin; try{ fin=job.step(7); }catch(e){ console.warn(e); return; } if(fin) done(job); else aiT=setTimeout(go,0); }; aiT=setTimeout(go,0); }
-function aiTurn(){ const g=G, s=S, t0=performance.now(), least=hurry?0:(RM?500:700)*(prefs.fast?.5:1); slices(AI.start(s,g.ai.level),g,s,job=>{ aiT=setTimeout(()=>{ if(G===g&&S===s&&!ui.home) commit(P.encode(job.best)); },Math.max(0,least-(performance.now()-t0))); }); }
+function aiTurn(){ const g=G, s=S, t0=performance.now(), least=hurry?0:(RM?500:700)*(prefs.fast?.5:1); slices(AI.start(s,g.ai.level),g,s,job=>{ const go=()=>{ if(G!==g||S!==s||ui.home) return; if(ui.sheet&&ui.sheet.k==='intro') aiT=setTimeout(go,250); else commit(P.encode(job.best)); }; aiT=setTimeout(go,Math.max(0,least-(performance.now()-t0))); }); }
 // what the coach says about the position on the table, worked out once
 function thinkHint(asked){ if(!prefs.coach&&!asked&&!ui.tips||typeof COACH==='undefined'||isTable()||!live()||ui.hint&&ui.hint.s===S) return; const g=G, s=S; ui.hint=null; slices(COACH.start(s),g,s,job=>{ ui.hint={s,list:job.list}; drawSay(); drawDeck(); }); }
 
@@ -3805,7 +3805,8 @@ let ringK=''; function lessonRing(){ document.querySelectorAll('.ring').forEach(
 // ---------- saved games ----------
 const roofName=g=>E.roofOf(g.roof).name;
 function summarize(g,s){ try{ s=s||P.top(P.replay(g)); }catch(_){ return; } g.done=!!s.over; const o=s.over, a=s.P.A.day, b=s.P.B.day; g.at={turn:s.cur}; g.sum=!g.known?'Waiting for the invite':`${roofName(g)}. ${o?`${g.names[o.win]} won, ${num(o[o.win].sum)} to ${num(o[opp(o.win)].sum)}`:a===b?`Day ${a} of ${E.days(s)}`:`Days ${Math.min(a,b)} and ${Math.max(a,b)} of ${E.days(s)}`}`; }
-let tellT=0; function saveStore(){ if(G&&S&&!G.lesson){ G.updated=Date.now(); summarize(G,S); } saveGames(); LS.set('cur',G&&!ui.home&&!G.lesson?G.gid:null); }
+let tellT=0;      // a game's time is that of its last change: opening it, or saving it again, is none
+function saveStore(){ if(G&&S&&!G.lesson){ const k=G.moves.length+P.stateHash(S)+G.names.A+'/'+G.names.B; if(G.mk&&G.mk!==k) G.updated=Date.now(); G.mk=k; summarize(G,S); } saveGames(); LS.set('cur',G&&!ui.home&&!G.lesson?G.gid:null); }
 // Honeyroof can be open twice on one device: games saved by the other page since this one last looked are kept, and games deleted there stay deleted
 let storeText='', storeKeys=Object.keys(games), full=false; const gone=new Set(), forget=k=>{ gone.add(k); delete games[k]; };
 function mergeStore(){ let t=null, o; try{ t=localStorage.getItem('honeyroof.games'); if(!t||t===storeText) return; o=JSON.parse(t)||{}; }catch(_){ return; } const cur=G&&G.gid;

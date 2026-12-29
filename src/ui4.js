@@ -81,7 +81,8 @@ let ringK=''; function lessonRing(){ document.querySelectorAll('.ring').forEach(
 // ---------- saved games ----------
 const roofName=g=>E.roofOf(g.roof).name;
 function summarize(g,s){ try{ s=s||P.top(P.replay(g)); }catch(_){ return; } g.done=!!s.over; const o=s.over, a=s.P.A.day, b=s.P.B.day; g.at={turn:s.cur}; g.sum=!g.known?'Waiting for the invite':`${roofName(g)}. ${o?`${g.names[o.win]} won, ${num(o[o.win].sum)} to ${num(o[opp(o.win)].sum)}`:a===b?`Day ${a} of ${E.days(s)}`:`Days ${Math.min(a,b)} and ${Math.max(a,b)} of ${E.days(s)}`}`; }
-let tellT=0; function saveStore(){ if(G&&S&&!G.lesson){ G.updated=Date.now(); summarize(G,S); } saveGames(); LS.set('cur',G&&!ui.home&&!G.lesson?G.gid:null); }
+let tellT=0;      // a game's time is that of its last change: opening it, or saving it again, is none
+function saveStore(){ if(G&&S&&!G.lesson){ const k=G.moves.length+P.stateHash(S)+G.names.A+'/'+G.names.B; if(G.mk&&G.mk!==k) G.updated=Date.now(); G.mk=k; summarize(G,S); } saveGames(); LS.set('cur',G&&!ui.home&&!G.lesson?G.gid:null); }
 // Honeyroof can be open twice on one device: games saved by the other page since this one last looked are kept, and games deleted there stay deleted
 let storeText='', storeKeys=Object.keys(games), full=false; const gone=new Set(), forget=k=>{ gone.add(k); delete games[k]; };
 function mergeStore(){ let t=null, o; try{ t=localStorage.getItem('honeyroof.games'); if(!t||t===storeText) return; o=JSON.parse(t)||{}; }catch(_){ return; } const cur=G&&G.gid;
