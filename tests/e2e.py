@@ -107,7 +107,7 @@ def t_take(b):
     a.ev(MOVE); a.wait('X.live()||X.S.over', 30); a.tap('[data-act=undo]'); check('undo against the computer comes back to your own last turn', a.wait(f'X.live()&&X.P.stateHash(X.S)==="{h}"'), where(a))
     a.p.close(); a.open(); check('and survives closing the page', a.wait('X.live()') and a.ev('X.P.stateHash(X.S)') == h)
 def t_lessons(b):
-    a = Dev(b, 'Ann'); L = a.ev('typeof LESSONS==="undefined"?0:1') if False else a.p.evaluate('__HR.DO.lessons()||document.querySelectorAll("#lsheet [data-act=lesson]").length'); a.p.evaluate('__HR.DO.close()'); check('there are lessons', L > 0, L)
+    a = Dev(b, 'Ann'); L = a.p.evaluate('__HR.DO.lessons()||document.querySelectorAll("#lsheet [data-act=lesson]").length'); a.p.evaluate('__HR.DO.close()'); check('there are lessons', L > 0, L)
     for n in range(L):
         a.p.evaluate('n=>__HR.DO.lesson({n})', n); k = 0
         while k < 200 and not a.ev('!!X.G.lesson.end'):
@@ -115,7 +115,7 @@ def t_lessons(b):
             if a.p.locator('[data-act=lesnext]').count(): a.tap('[data-act=lesnext]')
             elif a.p.locator('[data-act=lesend]').count(): break
             else:
-                a.ev('''(()=>{ const s=X.lstep(), w=s.want, S=X.S; let x=null; if(w.t==='rest') x={t:'rest'}; else if(w.t==='pot') x={t:'pot',c:w.c!=null?w.c:X.E.moves(S).find(m=>m.t==='pot').c}; else { const ok=X.E.moves(S).filter(m=>m.t==='bed'&&(w.i==null||m.i===w.i)&&(w.o==null||w.c==null||m.o===w.o&&m.c===w.c)); x=ok[0]||{t:'bed',i:w.i,o:w.o,c:w.c}; } X.act(x); })()''')
+                a.ev('''(()=>{ const s=X.lstep(), w=s.want, S=X.S; let x={t:'rest'}; if(w.t==='pot') x={t:'pot',c:w.c!=null?w.c:X.E.geo(S.roof).cells.find(c=>!S.P[S.cur].grid[c])}; if(w.t==='bed'){ const i=w.i==null?0:w.i, l=X.E.spots(S,S.cur,X.E.stall(S,i)), q=w.o!=null&&w.c!=null?w:s.place||l[0]; x={t:'bed',i,o:q.o,c:q.c}; } X.act(x); })()''')
             time.sleep(.05)
         check(f'lesson {n + 1} can be finished', a.p.locator('[data-act=lesend]').count() == 1, (a.ev('[X.G.lesson.i,X.G.lesson.go,X.playing]'), a.p.inner_text('#say')))
 

@@ -7,6 +7,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 site = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=ROOT)); threading.Thread(target=site.serve_forever, daemon=True).start(); URL = f'http://127.0.0.1:{site.server_address[1]}/index.html'
+sys.path.insert(0, os.path.join(ROOT, '..', 'games-ios', 'tests', 'desktop'))
+from screens import webkit
 SIZES = {'phone': (390, 844), 'small': (375, 667), 'land': (844, 390), 'duo': (951, 669), 'ipad': (834, 1194), 'desk': (1440, 900)}
 FAILS = []
 def check(n, ok, d=''): print(('ok   ' if ok else 'FAIL ') + n + ('' if ok else f'  {d}'), flush=True); ok or FAILS.append(n)
@@ -78,7 +80,7 @@ if __name__ == '__main__':
         ch = wk = None
         for x in want:
             z, *o = x.split('-')
-            if 'wk' in o: wk = wk or p.webkit.launch(); br = wk
+            if 'wk' in o: wk = wk or webkit(p); br = wk
             else: ch = ch or p.chromium.launch(channel='chrome', args=['--use-angle=metal', '--enable-gpu']); br = ch
             for g in range(int(os.environ.get('GAMES', '1'))):
                 try: game(br, z, 'flat' in o, 'wk' not in o and z != 'desk', hash_ := sum(map(ord, x)) * 31 + g)

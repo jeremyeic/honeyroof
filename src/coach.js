@@ -31,8 +31,13 @@ function balance(S,w,G){ const a=parts(S,w,G), b=parts(S,opp(w),G), o={them:0}; 
 const wishing = (q,a,b,left) => a>=b?RULE.wish[q.by.length]||0:(RULE.wish[q.by.length]||0)*T.wish*Math.pow(a/b,3)*Math.min(1,.25+left*2);
 
 // ---------- looking ahead, a small piece at a time ----------
+// The same as AI.job, move for move and to the last digit (the test holds the two side by side), only that it can stop for a breath in between more often:
+// on an open roof AI.job's longest pieces are too long for a screen that has to keep moving.
+function* look(S,w,d,al,be){ if(!d||S.over) return AI.judge(S,w,T); const me=S.cur===w; let best=me?-1e9:1e9;
+  for(const a of AI.options(S,1,T)){ const v=yield* look(E.apply(S,a,true),w,d-1,al,be); if(me){ if(v>best) best=v; if(best>al) al=best; } else { if(v<best) best=v; if(best<be) be=best; } if(al>=be) break; } if(d<3) yield; return best; }
+const bare1 = a => a.t==='pot'?{t:'pot',c:a.c}:a;
 // What the table Y is worth to w with d more moves looked at, and every answer to it, best first for whoever moves
-function* deep(Y,w,d){ if(!d||Y.over) return {v:AI.judge(Y,w,T),l:[]}; const j=AI.job(Y,d,1,T); while(!j.step(0)) yield; return {v:Y.cur===w?j.list[0].v:-j.list[0].v,l:j.list}; }
+function* deep(Y,w,d){ if(!d||Y.over) return {v:AI.judge(Y,w,T),l:[]}; const u=Y.cur, l=[]; for(const [n,a] of AI.options(Y,1,T).entries()){ l.push({a:bare1(a),v:yield* look(E.apply(Y,a,true),u,d-1,-1e9,1e9),n}); if(d===1) yield; } l.sort((x,y)=>y.v-x.v||x.n-y.n); return {v:u===w?l[0].v:-l[0].v,l}; }
 // The best moves of both from Y on, to where the looking ahead ends
 function* follow(Y,w,d,l){ const path=[]; while(d>0&&!Y.over){ const a=l[0].a; path.push({w:Y.cur,t:a.t,id:a.t==='bed'?E.stall(Y,a.i):null}); Y=E.apply(Y,a,true); d--; yield; l=(yield* deep(Y,w,d)).l; } return {end:Y,path}; }
 // The computer only tries the places that leave the best shape. A place that helps a wish more is worth a look too.

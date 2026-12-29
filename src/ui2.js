@@ -82,7 +82,7 @@ function infoHTML(){
   if(s&&!playing){ const q=planned();
     if(s.k==='bed'){ const b=BEDS[s.id], at=selAt(), no=!q&&selWhy(); return (q?planHTML(q):`<div class="pr"><i class="ch same">${ic('honey')}<s>${V.P[w].honey}</s><small>honey</small></i><i class="ch same">${ic('day')}<s>${V.P[w].day}</s><small>day</small></i><i class="nx bad">${esc(no||'Find a place for it')}</i></div>`)+linesHTML(deep('bed',V,w,at,s.ok?{o:s.o,c:s.c}:null))+(prefs.explain?'':`<p>${E.pl(b.size,'square')} of ${E.FLOWERS[b.f]}.</p>`); }
     if(s.k==='rest') return (q?planHTML(q):'')+linesHTML(deep('rest',V,w))+(prefs.explain?'':'<p>Rest to the day after your neighbour’s, 1 honey a day.</p>');
-    if(s.k==='pot') return `${q&&s.c!=null?planHTML(q):'<p>Tap a bare square. A flower pot fills the holes no bed can.</p>'}${linesHTML(deep('pot',V,w,s.c))}`; }
+    if(s.k==='pot') return (x=>`${q&&s.c!=null?planHTML(q):''}${x||(s.c==null?'<p>Tap a bare square. A flower pot fills the holes no bed can.</p>':'')}`)(linesHTML(deep('pot',V,w,s.c))); }
   if(i){ const t={wish:()=>[esc(E.WISH[i.q].name),deep('wish',V,w,i.q)],score:()=>[isMe(i.w)?'Your points':`${nm(i.w)}’s points`,scoreLines(i.w)],square:()=>[`${isMe(i.w)?'Your roof':nm(i.w)+'’s roof'}`,deep('square',V,i.w,i.c)],day:()=>[`Day ${i.d}`,deep('day',V,i.d)]}[i.k](); return `<h4>${t[0]}${close}</h4>${linesHTML(t[1])}`; }
   if(ui.tips) return tipsHTML(close);
   if(V.over){ const x=solo()||isNet()&&!isTable()&&!shared()?w:V.over.win; return `<h4>${isMe(x)?'Your summer':nm(x)+'’s summer'}</h4>${linesHTML(scoreLines(x))}`; }
@@ -98,20 +98,20 @@ function tipsHTML(close){ const h=ui.hint&&ui.hint.s===S?ui.hint.list:null; if(!
 // Undo, then what fits the moment. Undo never moves.
 function actsHTML(){
   const u=canUndo(), s=ui.sel, on=live(), un=`<button class="btn un ${u?'':'off'}" data-act="undo" aria-label="Undo">${ic('undo')}<span>Undo</span></button>`; if(G.lesson&&G.lesson.end) return '';
-  if(V.over) return un+btn('showover','See the score','','main wide');
-  if(s&&s.k==='bed'){ const ok=on&&s.ok&&!selWhy(); return un+`<button class="btn sq" data-act="turnbed" aria-label="Turn">${ic('turn')}<span>Turn</span></button><button class="btn sq" data-act="flipbed" aria-label="Flip">${ic('flip')}<span>Flip</span></button><button class="btn main wide ${ok?'':'off'}" data-act="go">${on||!canAct()&&V.cur===mine(V)?'Plant it':'Plant it'}<small>${ok?'':esc(goNote())}</small></button>`; }
+  if(V.over) return G.lesson?'':un+btn('showover','See the score','','main wide');
+  if(s&&s.k==='bed'){ const ok=on&&s.ok&&!selWhy(); return un+`<button class="btn sq" data-act="turnbed" aria-label="Turn">${ic('turn')}<span>Turn</span></button><button class="btn sq" data-act="flipbed" aria-label="Flip">${ic('flip')}<span>Flip</span></button><button class="btn main wide ${ok?'':'off'}" data-act="go">Plant it<small>${ok?'':esc(goNote())}</small></button>`; }
   if(s&&s.k==='rest'){ const n=E.restTo(V,mine(V))-V.P[mine(V)].day; return un+btn('unsel','Back')+`<button class="btn main wide ${on?'':'off'}" data-act="go">Rest ${E.pl(n,'day')}<small>${on?'':esc(goNote())}</small></button>`; }
-  if(V.pots&&(s&&s.k==='pot'||V.cur===mine(V))) return un+(prefs.coach?btn('tips',ic('bulb')+'Ideas','','tb'):'')+`<button class="btn main wide ${on&&s&&s.ok?'':'off'}" data-act="go">Put the pot here</button>`;
+  if(V.pots&&(s&&s.k==='pot'||V.cur===mine(V))) return un+btn('tips',ic('bulb')+'Ideas','','tb')+`<button class="btn main wide ${on&&s&&s.ok?'':'off'}" data-act="go">Put the pot here</button>`;
   return un+`<button class="btn rs ${on?'':'dim'}" data-act="rest">${ic('rest')}<span>Rest<small>${restNote()}</small></span></button>`+btn('tips',ic('bulb')+'<span>What can I do?</span>','','tb wide'); }
 const restNote=()=>{ const w=mine(V); if(V.over||V.P[w].day>V.P[opp(w)].day||V.cur!==w) return 'on your turn'; const n=E.restTo(V,w)-V.P[w].day; return `+${n} honey`; };
 function drawDeck(){ if(!V) return; const m=$('#mk'), keep=m?m.scrollLeft:0; if(!$('#mk')) put('deck','<div id="nets"></div><div id="mk"></div><div id="info"></div><div id="acts"></div>'); const key=V.ring.length+':'+V.cat; put('nets',isNet()?SYNC.banner((t,a,l)=>`<div class="nbar"><span>${t}</span>${l?`<button class="btn" ${a}>${l}</button>`:''}</div>`):'');
-  if(put('mk',marketHTML())){ fillThumbs(); const n=$('#mk'); n.scrollLeft=ui.mkK===key?keep:0; } ui.mkK=key; if(put('info',infoHTML())) $('#info').scrollTop=0; $('#info').classList.toggle('cl',$('#info').scrollHeight>$('#info').clientHeight+6); put('acts',actsHTML()); }
+  if(put('mk',marketHTML())){ fillThumbs(); const n=$('#mk'); n.scrollLeft=ui.mkK===key?keep:0; } ui.mkK=key; if(put('info',infoHTML())) $('#info').scrollTop=0; $('#info').classList.toggle('tall',!wide()&&!playing&&!V.over&&(!!ui.info||ui.tips&&ui.tip==null)); $('#info').classList.toggle('cl',$('#info').scrollHeight>$('#info').clientHeight+6); put('acts',actsHTML()); }
 
 // ---------- where the roofs may be: between the wishes and the market ----------
 let frameK=''; const below=e=>{ const r=e.getBoundingClientRect(); return r.height?r.bottom:0; };
 // the title picture: under the title, above the buttons (beside them on a wide screen)
 function fitHome(){ const h=$('#home'), c=h.querySelector('.col'), t=h.querySelector('.tag'); if(!c||!t) return; const cr=c.getBoundingClientRect(), y=Math.round(t.getBoundingClientRect().bottom+h.scrollTop+6), two=cr.left>innerWidth*.35, f=two?{x:0,y,w:Math.round(cr.left-8),h:innerHeight-y,wide:true}:{x:0,y,w:innerWidth,h:Math.round(cr.top+h.scrollTop-y-8),wide:false}, k='home'+JSON.stringify(f); if(k===frameK) return; frameK=k; try{ WD.frame(f); }catch(e){ console.warn(e); } }
-function fitScene(jump){ if(ui.home||!V) return; const y=$('#yard').getBoundingClientRect(), t=$('#tools').children.length?below($('#tools')):y.top, l=$('#say'), lr=l.getBoundingClientRect(), b=l.classList.contains('les')?Math.min(y.bottom,lr.top):y.bottom, sb=window.__sbox||{}, x=Math.max(0,y.left), r=y.right-(wide()?0:0);
+function fitScene(jump){ if(ui.home||!V) return; const y=$('#yard').getBoundingClientRect(), t=$('#tools').children.length?below($('#tools')):y.top, l=$('#say'), lr=l.getBoundingClientRect(), b=l.classList.contains('les')?Math.min(y.bottom,lr.top):y.bottom, x=Math.max(0,y.left)+6, r=y.right-(wide()?2:6);
   const f={x:Math.round(x),y:Math.round(t),w:Math.round(r-x),h:Math.round(b-t),wide:lookAt()==='both'}, k=JSON.stringify(f)+innerWidth+'x'+innerHeight; if(k===frameK&&!jump) return; frameK=k; try{ WD.frame(f); }catch(e){ console.warn(e); } lookK=''; aimView(true); }
 
 // ---------- glows on the roofs ----------
