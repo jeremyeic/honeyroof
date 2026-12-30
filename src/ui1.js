@@ -38,7 +38,7 @@ const ui = {home:true,sheet:null,sel:null,toastQ:[],joining:null,invite:null,joi
 const quiet = () => Date.now()<ui.quietUntil;
 // Report a problem (games-ios docs/LAYOUT.md section 7): the open game's record (its moves, names, seats and settings), the prefs and what's showing
 REPORT.setup({game:'honeyroof', name:()=>myName,
-  state:()=>({home:ui.home, sheet:ui.sheet&&ui.sheet.k, over:ui.over, sel:ui.sel, view:viewKind, cur:G&&G.gid, prefs, game:G||null, look:G&&LOOK[G.gid]||null, count:Object.keys(games).length})});
+  state:()=>({home:ui.home, sheet:ui.sheet&&ui.sheet.k, over:ui.over, sel:ui.sel, view:viewKind, cur:G&&G.gid, prefs, game:G?{...G, sentA:G.sentA?'set':G.sentA}:null, look:G&&LOOK[G.gid]||null, count:Object.keys(games).length})});
 
 // ---------- who is who ----------
 const isNet = () => !!(G&&G.role!=='local');
