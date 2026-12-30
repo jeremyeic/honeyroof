@@ -21,7 +21,7 @@ with sync_playwright() as p:
         a = sel(); key(k); moved += sel()['c'] != a['c']
     check('the arrows move it', moved >= 2, moved)
     box = ev("(()=>{const r=document.querySelector('#view').getBoundingClientRect();return [r.left+r.width*.3,r.top+r.height*.6]})()"); pg.mouse.move(*box); a = sel(); pg.mouse.wheel(0, 120); pg.wait_for_timeout(250); check('the wheel turns it', sel()['o'] != a['o'], sel())
-    chir = ev("(()=>{for(let i=0;i<3;i++){const id=__HR.E.stall(__HR.V,i);if(new Set(__HR.E.spots(__HR.V,__HR.V.cur,id).map(s=>s.o)).size>4)return i;}return -1})()")
+    chir = ev("(()=>{for(let i=0;i<3;i++){const id=__HR.E.stall(__HR.V,i);if(!__HR.E.why(__HR.V,{t:'bed',i,o:null,c:null})&&new Set(__HR.E.spots(__HR.V,__HR.V.cur,id).map(s=>s.o)).size>4)return i;}return -1})()")
     if chir >= 0: key('Escape'); key(str(chir + 1))
     a = sel(); key('f'); f = sel(); key('f'); back = sel(); check('F flips it, F again flips it back', back['o'] == a['o'] and (chir < 0 or f['o'] != a['o']), (chir, a, f, back))
     pg.mouse.click(box[0], box[1], button='right'); pg.wait_for_timeout(250); s = sel(); check('the right button does the same as F and never plants', n() == 0 and s and s['o'] == f['o'], (f, s))
