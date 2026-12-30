@@ -36,6 +36,9 @@ const postName = () => { try{ window.webkit.messageHandlers.app.postMessage({op:
 const tellName = () => { clearTimeout(nameT); if(!INAPP||!window.__appPlayer||!myName||myName===toldName) return; toldName=myName; postName(); };
 const ui = {home:true,sheet:null,sel:null,toastQ:[],joining:null,invite:null,joinBox:false,nearBox:false,asTable:false,over:false,overSeen:null,quietUntil:0,quietCap:0,peek:null,info:null,tips:false,tip:null,cap:'',hint:null};
 const quiet = () => Date.now()<ui.quietUntil;
+// Report a problem (games-ios docs/LAYOUT.md section 7): the open game's record (its moves, names, seats and settings), the prefs and what's showing
+REPORT.setup({game:'honeyroof', name:()=>myName,
+  state:()=>({home:ui.home, sheet:ui.sheet&&ui.sheet.k, over:ui.over, sel:ui.sel, view:viewKind, cur:G&&G.gid, prefs, game:G||null, look:G&&LOOK[G.gid]||null, count:Object.keys(games).length})});
 
 // ---------- who is who ----------
 const isNet = () => !!(G&&G.role!=='local');

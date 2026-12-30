@@ -31,5 +31,13 @@ with sync_playwright() as p:
     ok = sel()['ok']; k0 = n(); key('Enter'); pg.wait_for_function('()=>!__HR.playing'); check('Enter plants it', ok and n() == k0 + 1, (sel(), n())); 
     key('u'); pg.wait_for_function('()=>!__HR.playing'); pg.wait_for_timeout(300); check('U undoes', ev("__HR.S.beds?0:__HR.S.P.A.beds.length+__HR.S.P.B.beds.length") == 0, n())
     ev("__HR.DO.settings()"); a = sel(); k0 = n(); key('Enter'); key('1'); check('keys do nothing in the game while a sheet is open', n() == k0 and sel() == a, sel()); key('Escape'); check('Esc closes the sheet', ev("!__HR.ui.sheet"))
+    # Report a problem over the game: what's typed goes into its text box; the game's keys (numbers, R, F, U, arrows, Enter, Esc) do nothing
+    sel() and key('Escape'); key('1'); a = sel(); k0 = n(); ev("__HR.DO.menu()"); pg.click('#lsheet [data-act=report]'); pg.wait_for_selector('#report-sheet textarea')
+    check('Report a problem from the menu: the menu closes, the sheet opens', ev("!__HR.ui.sheet") and pg.locator('#report-sheet').count() == 1 and a)
+    pg.locator('#report-sheet textarea').click()
+    for k in ['r', 'f', '1', 'u', 'Space', 'Enter', '2', 'Backspace', 'ArrowLeft', 'z']: key(k)
+    t = pg.locator('#report-sheet textarea').input_value(); check('with the sheet open the keys type into it', t == 'rf1u z\n', repr(t))
+    check('and the game is as it was', n() == k0 and sel() == a, (sel(), a))
+    key('Escape'); check('Esc closes the sheet and leaves the chosen bed alone', pg.locator('#report-sheet').count() == 0 and sel() == a and ev("!__HR.ui.sheet"), sel())
     check('no page errors', not errs, errs[:3]); b.close()
 print('all passed' if not fails else f'{len(fails)} failed: {fails}'); sys.exit(bool(fails))

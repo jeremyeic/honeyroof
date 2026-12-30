@@ -13,11 +13,15 @@ URL = 'https://jeremyeic.github.io/honeyroof/index.html' if LIVE else f'http://1
 PACE = float(os.environ.get('PACE', '.7')); FAILS, ERRS = [], []
 def check(n, ok, d=''): print(('ok   ' if ok else 'FAIL ') + n + ('' if ok else f'  {d}'), flush=True); ok or FAILS.append(n)
 PREFS = '"fast":true,"view":"flat","fx":false,"music":false,"coach":false,"seen":{"intro":1}'       # the flat view: many pages at once, so no 3D
+# Pocket Table's bridge, as a stand-in: what the page asks of the app is kept in window.__sent
+APP = "window.__sent=[];window.webkit={messageHandlers:{app:{postMessage:m=>{try{window.__sent.push(JSON.parse(JSON.stringify(m)))}catch(_){}}}}};"
 class Dev:
-    def __init__(s, b, name, prefs=''):
-        s.ctx = b.new_context(viewport={'width': 393, 'height': 852}, has_touch=True, service_workers='block', reduced_motion='reduce'); s.name = name
+    def __init__(s, b, name, prefs='', app=False, dpr=1):
+        s.ctx = b.new_context(viewport={'width': 393, 'height': 852}, device_scale_factor=dpr, has_touch=True, service_workers='block', reduced_motion='reduce'); s.name = name
         if LIVE: s.ctx.route('**/alert', lambda q: q.fulfill(status=200, body='{}', headers={'Access-Control-Allow-Origin': '*'}))
-        s.ctx.add_init_script(('' if LIVE else f"self.__RELAY='http://127.0.0.1:{rel.server_address[1]}'; ") + f"if(!localStorage.getItem('honeyroof.prefs')) localStorage.setItem('honeyroof.prefs','{{{PREFS}{prefs}}}');"); s.open()
+        s.ctx.add_init_script(('' if LIVE else f"self.__RELAY='http://127.0.0.1:{rel.server_address[1]}'; ") + f"if(!localStorage.getItem('honeyroof.prefs')) localStorage.setItem('honeyroof.prefs','{{{PREFS}{prefs}}}');")
+        if app: s.ctx.add_init_script(APP)
+        s.open()
     def open(s, q=''):
         s.p = s.ctx.new_page(); s.p.on('pageerror', lambda e: ERRS.append(f'{s.name}: {e} {(e.stack or "")[:300]}'))
         s.p.on('console', lambda m: m.type == 'error' and '404' not in m.text and 'WebGL' not in m.text and 'ERR_EMPTY_RESPONSE' not in m.text and 'ERR_CONNECTION' not in m.text and 'WebSocket' not in m.text and ERRS.append(f'{s.name}: {m.text}')); s.p.goto(URL + q); s.p.wait_for_function('()=>!!window.__HR')
@@ -118,6 +122,83 @@ def t_lessons(b):
                 a.ev('''(()=>{ const s=X.lstep(), w=s.want, S=X.S; let x={t:'rest'}; if(w.t==='pot') x={t:'pot',c:w.c!=null?w.c:X.E.geo(S.roof).cells.find(c=>!S.P[S.cur].grid[c])}; if(w.t==='bed'){ const i=w.i==null?0:w.i, l=X.E.spots(S,S.cur,X.E.stall(S,i)), q=w.o!=null&&w.c!=null?w:s.place||l[0]; x={t:'bed',i,o:q.o,c:q.c}; } X.act(x); })()''')
             time.sleep(.05)
         check(f'lesson {n + 1} can be finished', a.p.locator('[data-act=lesend]').count() == 1, (a.ev('[X.G.lesson.i,X.G.lesson.go,X.playing]'), a.p.inner_text('#say')))
+
+SHOTS = os.environ.get('REPORT_SHOTS')      # a folder for t_report's two pictures (the sheet from the menu and from home), if given
+def t_report(b):
+    """Report a problem (games-ios docs/LAYOUT.md section 7): from home (Settings) and from the menu, kept while offline, refused, and in the app"""
+    if LIVE: print('     skipped: it would send reports to the real relay'); return
+    import json
+    RELAY.reports.clear(); e0 = len(ERRS)
+    def got(n, t=8):
+        t0 = time.time()
+        while time.time() - t0 < t and len(RELAY.reports) < n: time.sleep(.1)
+        return len(RELAY.reports) >= n
+    says = lambda d, w: d.wait(f"(()=>{{const h=document.querySelector('#report-sheet');return h&&/{w}/.test(h.shadowRoot.querySelector('.say').textContent)}})()", 8)
+    queue = lambda d: json.loads(d.p.evaluate("localStorage.getItem('report.queue.v1')") or '[]')
+    def send(d, text): d.p.locator('#report-sheet textarea').fill(text); d.p.locator('#report-sheet .go').click()
+    def from_home(d): d.tap('.hbar [data-act=settings]'); d.tap('#lsheet [data-act=report]')
+    def from_menu(d): d.tap('[data-act=menu]'); d.tap('#lsheet [data-act=report]')
+    is_open = lambda d: d.p.locator('#report-sheet').count() == 1
+    gone = lambda d: d.wait("!document.querySelector('#report-sheet')", 5)
+    shot = lambda d, n: SHOTS and (os.makedirs(SHOTS, exist_ok=True), d.p.screenshot(path=os.path.join(SHOTS, n)))
+    d = Dev(b, 'Ann', dpr=2); build = d.p.evaluate("document.querySelector('meta[name=build]').content"); d.named('Ann')
+    from_home(d); check('report: from home (Settings) the sheet opens, Settings closes', is_open(d) and d.p.locator('#report-sheet h2').inner_text() == 'Report a problem' and d.ev('!X.ui.sheet&&X.ui.home'))
+    check('report: Send waits for words', d.p.locator('#report-sheet .go').is_disabled()); time.sleep(.3); shot(d, 'honeyroof-home.png')
+    d.p.keyboard.press('Escape'); check('report: Escape closes it', not is_open(d) and d.ev('!X.ui.sheet'))
+    from_home(d); d.p.locator('#report-sheet .no').click(); check('report: Cancel closes it', not is_open(d))
+    from_home(d); d.p.locator('#report-sheet input[type=file]').set_input_files(os.path.join(ROOT, 'icon-512.png'))
+    d.p.wait_for_function("() => { const i = document.querySelector('#report-sheet').shadowRoot.querySelector('.pic img'); return i && !i.hidden; }")
+    send(d, 'The home screen looks odd'); ok = got(1); r = RELAY.reports[0] if ok else {}
+    check('report: from home it reaches the relay', ok and r.get('game') == 'honeyroof' and r.get('where') == 'web' and r.get('text') == 'The home screen looks odd' and r.get('name') == 'Ann', {k: r.get(k) for k in ('game', 'where', 'text', 'name')})
+    check('report: with the build, the screen and the picture', bool(build) and r.get('build') == build and r.get('device', {}).get('w') == 393 and (r.get('shot') or '').startswith('data:image/jpeg') and len(r['shot']) < 600000, (r.get('build'), build, len(r.get('shot') or '')))
+    st = r.get('state') or {}; check('report: at home the state says so, with the prefs', st.get('home') is True and st.get('game') is None and 'coach' in (st.get('prefs') or {}), st)
+    check('report: the sheet closes after "Sent"', gone(d))
+    # a game on one device: the menu has it; the menu closes, the game goes with it
+    d.tap('[data-act=local]'); d.wait('X.live()'); play([d], 'X.G.moves.length>5')
+    from_menu(d); check('report: from the menu the sheet opens, the menu closes', is_open(d) and d.ev('!X.ui.sheet&&!X.ui.home')); time.sleep(.3); shot(d, 'honeyroof-menu.png')
+    d.p.keyboard.press('Escape'); check('report: Escape closes it, and only it', not is_open(d) and d.ev('!X.ui.sheet&&!X.ui.home'))
+    from_menu(d); d.p.locator('#report-sheet .no').click(); check('report: Cancel closes it', not is_open(d))
+    # seat and alert secrets in the record stay out of it (the shared block drops them at any depth)
+    d.ev("(X.G.alertIds={A:'a1',B:'a2'},X.G.nonce='n-1',X.G.deep={seats:[{nonces:['n-2'],alertId:'a3',alertTopic:'t',pushToken:'p',deviceToken:'q'}]},0)")
+    from_menu(d); send(d, 'A move went wrong'); ok = got(2); r = RELAY.reports[1] if ok else {}; st = r.get('state') or {}; g = st.get('game') or {}
+    check('report: from a game, its record goes with it', ok and st.get('home') is False and g.get('gid') == d.ev('X.G.gid') and len(g.get('moves', [])) == d.ev('X.G.moves.length') > 5 and g.get('names') == d.ev('X.G.names'), (g.get('gid'), len(g.get('moves', []))))
+    held = json.dumps(st); check('report: without its seat and alert secrets', g.get('deep') == {'seats': [{}]} and not [k for k in ('nonce', 'nonces', 'alertIds', 'alertId', 'alertTopic', 'pushToken', 'deviceToken') if f'"{k}"' in held], g.get('deep'))
+    d.ev("(delete X.G.alertIds,delete X.G.nonce,delete X.G.deep,0)"); gone(d)
+    from_menu(d); d.p.locator('#report-sheet input.st').uncheck(); send(d, 'No game please'); ok = got(3)
+    check('report: unticked, no game goes', ok and RELAY.reports[2].get('state') is None and RELAY.reports[2].get('text') == 'No game please'); gone(d)
+    d.p.evaluate('setTimeout(() => { throw new Error("boom in a test"); })'); time.sleep(.3)
+    from_menu(d); send(d, 'After an error'); ok = got(4)
+    check('report: recent errors go with it', ok and any('boom in a test' in e for e in RELAY.reports[3].get('errors', [])), RELAY.reports[3].get('errors') if ok else None); gone(d)
+    # keys typed into the sheet never reach the game (a chosen bed stays as it was, nothing is planted)
+    d.wait('X.live()'); d.p.keyboard.press('1'); time.sleep(.15); look = "[X.G.moves.length,X.P.stateHash(X.S),JSON.stringify(X.ui.sel),X.ui.sheet,X.ui.home]"; before = d.ev(look)
+    from_menu(d); d.p.locator('#report-sheet textarea').click()
+    for k in ['r', 'f', '1', 'u', 'Space', 'Enter', '2', 'Backspace', 'ArrowLeft', 'z']: d.p.keyboard.press(k)
+    typed = d.p.locator('#report-sheet textarea').input_value(); check('report: typing in the sheet stays in the sheet', typed == 'rf1u z\n', repr(typed))
+    d.p.keyboard.press('Escape'); check('report: and the game is as it was', json.loads(before[2]) and d.ev(look) == before, (before, d.ev(look)))
+    # an older relay (no /report yet): kept, never "Sent"; one that says it isn't a report: refused and dropped
+    RELAY.report_status = 404; from_menu(d); send(d, 'An old relay')
+    check('report: a relay without /report: kept, not "Sent"', says(d, 'Kept on this device') and len(queue(d)) == 1 and len(RELAY.reports) == 4, queue(d)); gone(d)
+    RELAY.report_status = 400; from_menu(d); send(d, 'Not a report')
+    check('report: refused as not a report: dropped, and it says so', says(d, 'refused') and d.p.evaluate("localStorage.getItem('report.queue.v1')") is None); RELAY.report_status = 0; gone(d)
+    # no internet: kept on the device, sent by itself on the next load once it's back
+    RELAY.go_down(); from_menu(d); send(d, 'Sent while offline')
+    check('report: offline, it is kept', says(d, 'Kept on this device') and len(RELAY.reports) == 4 and len(queue(d)) == 1, queue(d))
+    RELAY.come_up(); d.p.reload(); d.p.wait_for_function('()=>!!window.__HR'); ok = got(5, 12)
+    check('report: back online, it goes by itself', ok and RELAY.reports[4].get('text') == 'Sent while offline' and d.p.evaluate("localStorage.getItem('report.queue.v1')") is None, [x.get('text') for x in RELAY.reports])
+    d.ctx.close()
+    # in the app: it takes the picture (op snap), then hands the report to the app (op report); nothing goes to the relay from the page
+    A = Dev(b, 'App', app=True); A.tap('[data-act=local]'); A.wait('X.live()'); play([A], 'X.G.moves.length>2'); from_menu(A)
+    check('app: it asks for the picture, the menu already shut', A.wait("window.__sent.some(m=>m.op==='snap')", 3) and A.ev('!X.ui.sheet'))
+    A.p.evaluate('window.__reportSnapped("data:image/jpeg;base64,/9j/4AAQ")'); A.p.wait_for_selector('#report-sheet input.sh', timeout=3000)
+    check('app: no file box, a picture box instead', A.p.locator('#report-sheet input[type=file]').count() == 0)
+    n = len(RELAY.reports); A.p.locator('#report-sheet textarea').fill('From the app'); A.p.locator('#report-sheet .go').click()
+    check('app: the app is handed it', A.wait("window.__sent.some(m=>m.op==='report')", 3))
+    m = [x for x in A.p.evaluate('window.__sent') if x.get('op') == 'report'][0]
+    check('app: the game, the words and the picture asked for', m['report']['game'] == 'honeyroof' and m['report']['text'] == 'From the app' and m['shot'] is True and m['report']['where'] == 'app' and (m['report'].get('state') or {}).get('game', {}).get('gid') == A.ev('X.G.gid'), {k: m['report'].get(k) for k in ('game', 'text', 'where')})
+    time.sleep(.5); check('app: nothing went to the relay from the page', len(RELAY.reports) == n)
+    A.p.evaluate('window.__reportDone({sent: true})'); check('app: the app says sent: the sheet says so', says(A, 'Sent'))
+    A.ctx.close()
+    ERRS[e0:] = [e for e in ERRS[e0:] if 'boom in a test' not in e and 'status of 400' not in e]      # the error made on purpose, and the relay's 400 on purpose
 
 if __name__ == '__main__':
     want = sys.argv[1:]
