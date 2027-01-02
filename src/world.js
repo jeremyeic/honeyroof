@@ -19,7 +19,13 @@ const WORLD = (() => {
   // ---------- tweens: one per name, so a new target always replaces the old one ----------
   const R = {day: 0, dusk: 0, lazy: 0, lamps: 0, wish: 0, zoom: 0};                        // the numbers being drawn
   const tw = new Map(); let waits = [];
-  const wake = ms => { busy = Math.max(busy, now() + ms); };
+  // To spare the battery: beds, effects and the view always move at full speed, but the wind alone is drawn 30 times a second, 20 when nobody has touched the screen for a moment
+  // and 15 after 20 seconds (PACE: ms without a touch or a change, ms between pictures), 10 behind a menu. After NAPAT the picture rests. Any touch, key or change wakes it.
+  // In between the page sleeps on a timer. nap: that timer, or -1 at rest, where nothing runs at all; due: it has run out
+  const PACE = [[20000, 66], [4000, 50], [0, 33]], NAPAT = 60000; let lively = 0, nap = 0, due = false, drawnAt = 0, covered = () => false;
+  const unnap = () => { if (nap) { clearTimeout(nap); nap = 0; raf = requestAnimationFrame(loop); } }, touched = () => { const far = now() - lively > PACE[1][0]; lively = now(); if (far) unnap(); };
+  const wake = ms => { busy = Math.max(busy, now() + ms); lively = now(); unnap(); }, acting = () => now() < busy || tw.size > 0 || wanted.length > 0;
+  const every = () => { const calm = now() - lively, c = covered(); return still || calm > (c ? NAPAT / 6 : NAPAT) ? 0 : c ? 100 : PACE.find(p => calm >= p[0] || !p[0])[1]; };      // 0: rest
   function run(key, ms, f, done, delay = 0){ if (still || !live() || ms <= 0) { tw.delete(key); f && f(1); done && done(); dirty = true; return; } tw.set(key, {t0: now() + delay, ms, f, done}); wake(ms + delay + 60); }
   function to(key, v, ms, e = EASE.io, delay = 0){ const w = tw.get(key); if (w ? w.goal === v : R[key] === v) return; const a = R[key]; run(key, ms, k => { R[key] = lerp(a, v, e(k)); }, null, delay); const n = tw.get(key); if (n) n.goal = v; }
   function tick(t){ for (const [k, w] of [...tw]) { if (tw.get(k) !== w || t < w.t0) continue; const x = Math.min(1, (t - w.t0) / w.ms); if (x >= 1) tw.delete(k); w.f && w.f(x); if (x >= 1 && w.done) w.done(); } }
@@ -570,7 +576,7 @@ outgoingLight = mix(outgoingLight, uTint.rgb * (.35 + dot(outgoingLight, vec3(.5
     for (const w of ['A', 'B']) { const h = HS[w], cur = model && !homely() && model.cur === w && !model.over, g = h.gard, hp = h.hop || 0, b = still ? 0 : Math.sin(time * 2.1 + (w === 'A' ? 0 : 1.6)); g.position.y = h.deck[1] + .02 + hp * .5; g.scale.set(1.12 * (1 - .012 * b - hp * .08), 1.12 * (1 + .018 * b + hp * .12), 1.12 * (1 - .012 * b - hp * .08)); g.rotation.y = (w === 'A' ? .25 : -.25) + (still ? 0 : Math.sin(time * .6 + (w === 'A' ? 0 : 2)) * .22); g.rotation.z = cur && !still ? Math.sin(time * 2.6) * .05 : 0; g.visible = !(h.rest.visible && R.lazy > .5); h.lights.visible = h.wires.visible = R.lamps > .02; h.lights.scale.y = Math.max(.02, R.lamps); }
     X.glowMat.uniforms.uK.value = R.lamps * (1 - U.uVeil.value); X.markMat.uniforms.uWish.value = R.wish;
     if (X.cat && !still) { const c = X.cat, fl = Math.max(0, Math.sin(time * .7)) ** 6; c.tail.forEach((t, i) => { t.rotation.z = (i ? .3 : -.95) + Math.sin(time * 1.5 - i * .7) * (.1 + .16 * fl); t.rotation.x = i ? -.02 : -.1; }); if (time > headAt) { headAt = time + 2.5 + Math.random() * 4; headTo = (Math.random() - .5) * 1.7; } c.head.rotation.y += (headTo - c.head.rotation.y) * (1 - Math.exp(-dt * 5)); c.head.rotation.z = Math.sin(time * .5) * .06; c.body.scale.y = 1 + Math.sin(time * 1.8) * .012; } else if (X.cat) X.cat.tail.forEach((t, i) => { t.rotation.z = i ? .35 : -.95; });
-    if (!still && time > smokeAt && level !== 'low') { smokeAt = time + .55; for (const w of ['A', 'B']) { const l = X.smoke[w]; if (l.length) { const p = l[Math.floor(Math.random() * l.length)], h = P[w], b0 = busy; bit(h.x + p[0] * h.s, slotY(h.s) + p[1] * h.s, h.z + p[2] * h.s, .16 * h.s, .5 * h.s, -.14 * h.s, '#fffaf2', {k: 2, life: 2.4, s: .2 * h.s, g: 0, a: .34, drag: .5}); busy = b0; } } }
+    if (!still && time > smokeAt && level !== 'low') { smokeAt = time + .55; for (const w of ['A', 'B']) { const l = X.smoke[w]; if (l.length) { const p = l[Math.floor(Math.random() * l.length)], h = P[w], b0 = busy, l0 = lively; bit(h.x + p[0] * h.s, slotY(h.s) + p[1] * h.s, h.z + p[2] * h.s, .16 * h.s, .5 * h.s, -.14 * h.s, '#fffaf2', {k: 2, life: 2.4, s: .2 * h.s, g: 0, a: .34, drag: .5}); busy = b0; lively = l0; } } }
     if (wanted.length && built) { const t = wanted.shift(); try { shoot(t); } catch (e) { S.err = e; } aim(P, W, H); }
     gl.render(scene, cam); S.calls = gl.info.render.calls; S.tris = gl.info.render.triangles; S.drawn++;
   }
@@ -579,12 +585,18 @@ outgoingLight = mix(outgoingLight, uTint.rgb * (.35 + dot(outgoingLight, vec3(.5
   function pump(ms){ const t = performance.now(); let n = 0; while (jobs.length && (n === 0 || performance.now() - t < ms)) { try { if (jobs[0].next().done) jobs.shift(); } catch (e) { S.err = e; console.warn('WORLD', e); jobs.shift(); } n++; } }
   let judged = 0, sum = 0, skip = 30, hot = 0;
   function judge(gap, act){ if (level !== 'auto' || !act || q === 0) { skip = Math.max(skip, 4); return; } if (skip > 0) { skip--; return; } if (gap > 250) return; sum += gap; if (++judged < 40) return; const avg = sum / judged; sum = judged = 0; if (avg > 21) { if (++hot >= 2) { hot = 0; setQ(q - 1); } } else hot = 0; }     // only ever lowers the sharpness, and only from steady running
-  function start(){ if (raf || !gl || lost || paused || held || document.hidden) return; last = 0; skip = 20; raf = requestAnimationFrame(loop); }
-  function stop(){ if (raf) cancelAnimationFrame(raf); raf = 0; }
-  function loop(t){
-    raf = 0; if (!gl || lost || paused || document.hidden) return; raf = requestAnimationFrame(loop); const gap = t - last; if (last && gap < 12) return; if (jobs.length) { pump(6); if (!ready) { last = t; return; } dirty = true; } if (!ready) return;
-    const act = now() < busy || tw.size > 0 || wanted.length > 0 || GH.on; if (still && !act && !dirty) { last = t; return; } if (!act && !dirty && last && gap < 30) return;      // only the wind moves: every other frame is enough
-    const dt = last ? Math.min(.05, gap / 1000) : .016; judge(gap, act); last = t; dirty = false; if (later && !jobs.length && later.next().done) later = null; try { draw(dt); } catch (e) { if (!S.err) { S.err = e; console.warn('WORLD', e); } }
+  function start(){ if (raf || !gl || lost || paused || held || document.hidden) return; clearTimeout(nap); nap = 0; last = 0; skip = 20; lively = now(); raf = requestAnimationFrame(loop); }
+  function stop(){ if (raf) cancelAnimationFrame(raf); clearTimeout(nap); raf = nap = 0; }
+  function loop(t){ raf = 0; if (!gl || lost || paused || held || document.hidden) return; picture(t); next(); }
+  function next(){                                                                         // when to draw again: at the next frame, after a nap, or not before something happens
+    if (raf || nap || lost || paused || held) return; if (!ready || jobs.length || dirty || acting()) { raf = requestAnimationFrame(loop); return; }
+    const e = every(); if (e) nap = setTimeout(() => { nap = 0; due = true; raf = requestAnimationFrame(loop); }, Math.max(0, e - 5 - (performance.now() - drawnAt)));
+    else nap = !still && now() - lively < NAPAT ? setTimeout(() => { nap = 0; next(); }, 1000) : -1;      // at rest only because of a menu: look now and then whether it has gone
+  }
+  function picture(t){
+    const gap = t - last; if (last && gap < 12) return; if (jobs.length) { pump(6); if (!ready) { last = t; return; } dirty = true; } if (!ready) return;
+    const act = acting(), e = every(); if (!act && !dirty && (!e || !due && last && gap < e - 4)) return; due = false; drawnAt = performance.now();      // only the wind moves: a few pictures a second are enough
+    const dt = !last || !act && gap > 250 ? .016 : Math.min(act ? .05 : .12, gap / 1000); judge(gap, act); last = t; dirty = false; if (later && !jobs.length && later.next().done) later = null; try { draw(dt); } catch (e) { if (!S.err) { S.err = e; console.warn('WORLD', e); } }
   }
   function setQ(n){ q = n; dpr = Math.min(self.devicePixelRatio || 1, level === 'low' ? 1.5 : [1.25, 1.5, 2][q]); if (gl && !lost) { gl.setPixelRatio(dpr); gl.setSize(W, H, false); } skip = 20; dirty = true; wake(100); }
   function measure(){ const b = canvas && canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : null; if (b && b.width > 1) { box = {left: b.left, top: b.top}; W = b.width; H = b.height; } else { W = self.innerWidth || W; H = self.innerHeight || H; } }
@@ -619,12 +631,13 @@ outgoingLight = mix(outgoingLight, uTint.rgb * (.35 + dot(outgoingLight, vec3(.5
 
   // ---------- what the page calls ----------
   function init(cv, o = {}){
-    canvas = cv || document.getElementById('world'); still = !!o.still; onMove = o.onMove || null; level = o.gfx || 'auto'; T = self.THREE; if (gl) { gfx(level); return true; } if (!T) throw new Error('THREE is missing'); if (!canvas) throw new Error('no canvas');
+    canvas = cv || document.getElementById('world'); still = !!o.still; onMove = o.onMove || null; covered = o.covered || covered; level = o.gfx || 'auto'; T = self.THREE; if (gl) { gfx(level); return true; } if (!T) throw new Error('THREE is missing'); if (!canvas) throw new Error('no canvas');
     gl = new T.WebGLRenderer({canvas, antialias: true, alpha: true, stencil: false, powerPreference: 'high-performance'}); if (!gl.getContext()) { gl = null; throw new Error('no WebGL'); }
     gl.toneMapping = T.NeutralToneMapping; gl.toneMappingExposure = 1; gl.setClearColor(0xcfe9f5, 1); gl.shadowMap.enabled = level !== 'low'; gl.shadowMap.type = T.PCFSoftShadowMap; gl.shadowMap.autoUpdate = false; scene = new T.Scene(); cam = new T.Camera(); cam.matrixAutoUpdate = false; cam.matrixWorldAutoUpdate = false;
     U.uRim.value = new T.Color(); U.uBack.value = new T.Color(); U.uLamp.value = new T.Color(1.05, .6, .27); U.uHA.value = new T.Vector4(0, 0, 6, 0); U.uHB.value = new T.Vector4(0, 0, 6, 0); U.uHaze.value = new T.Vector3(1, 1, 1); U.uFar.value = new T.Vector2(40, 95); U.uVeilC.value = new T.Vector3(1, 1, 1); U.uSun.value = new T.Vector3(0, 1, 0);
     mt = new T.Matrix4(); qt = new T.Quaternion(); eu = new T.Euler(); v1 = new T.Vector3(); v2 = new T.Vector3(); sun = new T.DirectionalLight(0xffffff, 3); sun.castShadow = level !== 'low'; const s = sun.shadow; s.mapSize.set(level === 'high' ? 2048 : 1024, level === 'high' ? 2048 : 1024); s.bias = -.0006; s.normalBias = .035; s.radius = 2.2; scene.add(sun, sun.target); sky = new T.HemisphereLight(0xffffff, 0xffffff, 1.5); scene.add(sky);
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; stop(); settle(); }); canvas.addEventListener('webglcontextrestored', () => { lost = false; X.sunDirty = true; thumbs.forEach(t => { if (!t.done) wanted.includes(t) || wanted.push(t); }); setQ(q); start(); });
+    for (const e of ['pointerdown', 'pointermove', 'keydown', 'wheel']) self.addEventListener(e, touched, {passive: true, capture: true});
     document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); settle(); } else { dirty = true; start(); } }); measure(); setQ(level === 'low' ? 1 : 2); stale(); jobs.push(build()); start(); return true;
   }
   function gfx(l){
@@ -678,7 +691,8 @@ outgoingLight = mix(outgoingLight, uTint.rgb * (.35 + dot(outgoingLight, vec3(.5
   function play(f, m){ if (!f || !FX[f.k]) return Promise.resolve(); if (m) { const nr = E.geo(m.roof).id; if (!built || !live() || homely() || nr !== roof || jobs.length) { sync(m); return Promise.resolve(); } } else if (!live() || !built) return Promise.resolve(); let ms = 0; try { ms = FX[f.k](f, m) || 0; } catch (e) { S.err = S.err || e; console.warn('WORLD', f.k, e); } dirty = true; return ms ? wait(ms) : Promise.resolve(); }
   function rush(){ settle(); if (X.bit) { X.bit.t.array.fill(-1e4); X.bit.t.needsUpdate = true; } for (const w of ['A', 'B']) { const h = HS[w]; if (h.birth.size) { h.birth.clear(); h.sig = ''; if (built) show(w, h.P, h.weedy); } } dirty = true; }
 
-  return {init, gfx, resize, pause, frame, look, sync, play, rush, ghost, mark, cellAt, at, roofAt, thumb, home, get onThumb(){ return onThumb; }, set onThumb(f){ onThumb = f; }, get ready(){ return ready; }, get ok(){ return ready && !lost; },
+  const stirs = f => (...a) => { const r = f(...a); if (dirty) wake(0); return r; };       // what a call changed is drawn at once, also when the picture was at rest
+  return {init, gfx: stirs(gfx), resize, pause, frame, look: stirs(look), sync: stirs(sync), play: stirs(play), rush: stirs(rush), ghost: stirs(ghost), mark, cellAt, at, roofAt, thumb, home: stirs(home), get onThumb(){ return onThumb; }, set onThumb(f){ onThumb = f; }, get ready(){ return ready; }, get ok(){ return ready && !lost; },
     // for the tests: numbers of the last frame, a clock that can be held, one frame by hand
-    _t: {X, R, V, S, U, HS, GH, tw, get gl(){ return gl; }, get renderer(){ return gl; }, get model(){ return model; }, get jobs(){ return jobs.length; }, pose, layout, hold(v){ if (v) { clock = now(); held = true; stop(); } else { clock = null; held = false; start(); } }, clock(t){ clock = t == null ? null : t; }, setTime(t){ time = t; }, step(dt = .016){ if (clock != null) clock += dt * 1000; if (ready && !lost) draw(dt); }, shadow(){ X.shadeDirty = true; }, info: () => ({calls: S.calls, tris: S.tris, tex: gl && gl.info.memory.textures, geos: gl && gl.info.memory.geometries, progs: gl && gl.info.programs.length, dpr, q, drawn: S.drawn, rebuilds: S.rebuilds, house: S.house, err: S.err && String(S.err.stack || S.err)})}};
+    _t: {X, R, V, S, U, HS, GH, tw, get gl(){ return gl; }, get renderer(){ return gl; }, get model(){ return model; }, get jobs(){ return jobs.length; }, pose, layout, hold(v){ if (v) { clock = now(); held = true; stop(); } else { clock = null; held = false; start(); } }, clock(t){ clock = t == null ? null : t; }, setTime(t){ time = t; }, age(ms){ lively = now() - ms; }, step(dt = .016){ if (clock != null) clock += dt * 1000; if (ready && !lost) draw(dt); }, shadow(){ X.shadeDirty = true; }, info: () => ({calls: S.calls, tris: S.tris, tex: gl && gl.info.memory.textures, geos: gl && gl.info.memory.geometries, progs: gl && gl.info.programs.length, dpr, q, drawn: S.drawn, rebuilds: S.rebuilds, house: S.house, err: S.err && String(S.err.stack || S.err)})}};
 })();

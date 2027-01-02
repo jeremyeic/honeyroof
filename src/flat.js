@@ -326,6 +326,11 @@ function cat(c,t){ const s=sin(t*.03)*.05; c.lineCap='round'; oval(c,.03,.06,.34
 
 // ---------- a frame ----------
 let raf=0, nap=0, dirty=false, last=0;
+// To spare the battery: what moves is drawn at full speed, bees and wind alone 20 times a second, 15 after 20 seconds without a touch or a change, 10 behind a menu.
+// After a minute the picture rests (behind a menu after 10 seconds) and nothing runs at all, until a touch, a key or a change. air: the clock of bees, wind, glow and lamps; it stands still at rest
+let stirred=0, air=0, covered=()=>false, ears=false;
+const pace = () => { const calm=now()-stirred, c=covered(); return calm>(c?10000:60000)?0:c?100:calm>20000?60:50; };      // ms to sleep before the next picture, 0: rest
+const touched = () => { const far=now()-stirred>10000; stirred=now(); if(far) kick(); };
 const bigEnough = r => r.T.s>13;
 const place = (c,r) => { const k=r.T.s*ratio; c.setTransform(k,0,0,k,(r.T.x-OX)*ratio,(r.T.y-OY)*ratio); };
 function drawRoof(c,r){ if(!r.G) return; const k=r.T.s*ratio, X=(r.T.x-OX)*ratio, Y=(r.T.y-OY)*ratio, lay=(l,s,a)=>{ const z=k/s, o=Math.round(PADL*s)*z; c.setTransform(1,0,0,1,0,0); c.globalAlpha=a; c.imageSmoothingEnabled=true; c.imageSmoothingQuality='high'; if(abs(z-1)<.001&&!glide&&!atHome) c.drawImage(l,Math.round(X-o),Math.round(Y-o)); else c.drawImage(l,X-o,Y-o,l.width*z,l.height*z); c.globalAlpha=1; };
@@ -333,31 +338,33 @@ function drawRoof(c,r){ if(!r.G) return; const k=r.T.s*ratio, X=(r.T.x-OX)*ratio
 function drawLive(c,r,t,li){ if(!bigEnough(r)||!r.baked||r.T.s*ratio<r.hs*.4) return; place(c,r); const M=c.getTransform();
   if(!still&&qual!=='low') for(const [n,x,y,z,a] of r.tops){ const w=sin(t*.0013+x*1.1+y*.7)+.5*sin(t*.0031+x*2.3); put(c,M,n,x+w*.011,y+w*.006,z*1.03,a+w*.06); }
   const al=1-li[1]; if(al>.02) r.hives.forEach(([x,y],i)=>{ const n=r.hives.length<2?2:1; for(let j=0;j<n;j++){ const p=still?i*1.7+j*2.6:t*.00105+i*2.1+j*3.3, at=u=>[x+.5*sin(u*1.1+i)+.17*sin(u*2.9),y+.4*cos(u*.9+j*2)+.15*sin(u*3.7+i)], [a,b]=at(p), [e,f]=at(p+.05); c.globalAlpha=al*.5; put(c,M,'shade',a+.07,b+.11,.24,0); c.globalAlpha=al; put(c,M,'bee',a,b,1.2,Math.atan2(f-b,e-a)); } }); c.globalAlpha=1; }
-function drawLamps(c,r,t,li){ if(li[1]<.02||!r.G) return; place(c,r); const M=c.getTransform(), f=acts.find(a=>a.k==='over'), p=f?clamp((t-f.t0-700)/1100,0,1):1, n=r.lamps.length; c.globalCompositeOperation='lighter'; r.lamps.forEach(([x,y],i)=>{ if(i/n>p) return; c.globalAlpha=li[1]*(still?.62:.62+.12*sin(t*.002+i*1.7)); put(c,M,'lamp',x,y,.95,0); }); c.globalCompositeOperation='source-over'; c.setTransform(M); c.globalAlpha=li[1]; r.lamps.forEach(([x,y],i)=>{ if(i/n<=p){ disc(c,x,y,.07,'#ffd98c'); disc(c,x,y,.045,'#fffbe6'); } });
-  if(!still&&bigEnough(r)){ c.globalCompositeOperation='lighter'; for(let i=0;i<12;i++){ const a=i*2.4+t*.00021*(1+i%3*.4), x=r.G.w*(.5+.52*sin(a+i*i)), y=r.G.h*(.5+.5*cos(a*1.3+i*3)); c.globalAlpha=li[1]*clamp(sin(t*.0017+i*2.2)*1.3,0,1)*.9; put(c,M,'lamp',x,y,.42,0); } c.globalCompositeOperation='source-over'; } c.globalAlpha=1; }
-function draw(t,idle){ const c=ctx, cw=cv.width, ch=cv.height, li=lightNow(t); stats.draws++; if(idle) stats.idle++; c.setTransform(1,0,0,1,0,0); c.globalAlpha=1; c.globalCompositeOperation='source-over'; c.save();
+function drawLamps(c,r,t,w,li){ if(li[1]<.02||!r.G) return; place(c,r); const M=c.getTransform(), f=acts.find(a=>a.k==='over'), p=f?clamp((t-f.t0-700)/1100,0,1):1, n=r.lamps.length; c.globalCompositeOperation='lighter'; r.lamps.forEach(([x,y],i)=>{ if(i/n>p) return; c.globalAlpha=li[1]*(still?.62:.62+.12*sin(w*.002+i*1.7)); put(c,M,'lamp',x,y,.95,0); }); c.globalCompositeOperation='source-over'; c.setTransform(M); c.globalAlpha=li[1]; r.lamps.forEach(([x,y],i)=>{ if(i/n<=p){ disc(c,x,y,.07,'#ffd98c'); disc(c,x,y,.045,'#fffbe6'); } });
+  if(!still&&bigEnough(r)){ c.globalCompositeOperation='lighter'; for(let i=0;i<12;i++){ const a=i*2.4+w*.00021*(1+i%3*.4), x=r.G.w*(.5+.52*sin(a+i*i)), y=r.G.h*(.5+.5*cos(a*1.3+i*3)); c.globalAlpha=li[1]*clamp(sin(w*.0017+i*2.2)*1.3,0,1)*.9; put(c,M,'lamp',x,y,.42,0); } c.globalCompositeOperation='source-over'; } c.globalAlpha=1; }
+function draw(t,idle){ const c=ctx, cw=cv.width, ch=cv.height, li=lightNow(t), w=clock==null?air:t; stats.draws++; if(idle) stats.idle++; c.setTransform(1,0,0,1,0,0); c.globalAlpha=1; c.globalCompositeOperation='source-over'; c.save();
   if(idle&&!atHome){ c.beginPath(); for(const g of both){ const r=g(), k=r.T.s*ratio; if(!bigEnough(r)&&li[1]<.02) continue; c.rect(Math.floor((r.T.x-OX)*ratio-PADL*k),Math.floor((r.T.y-OY)*ratio-PADL*k),Math.ceil((r.G.w+2*PADL)*k),Math.ceil((r.G.h+2*PADL)*k)); } c.clip(); }
   if(town){ const z=ratio/town.k, d=atHome?[(sin(homeT*.00011)*9)*ratio,(cos(homeT*.00009)*8-8)*ratio]:[0,0]; c.imageSmoothingEnabled=true; c.imageSmoothingQuality='low'; c.drawImage(town.c,-town.m*ratio+d[0]*.6,-town.m*ratio+d[1]*.6,town.c.width*z,town.c.height*z); } else { c.fillStyle='#e3d3b2'; c.fillRect(0,0,cw,ch); }
   let more=false; const order=drawOrder(); for(const r of order){ drawRoof(c,r); place(c,r); c.save(); for(const f of acts) if(f.w===r.w&&UNDER[f.k]||f.k==='over'){ if(still) continue; c.save(); UNDER[f.k](c,f,t-f.t0,r); c.restore(); place(c,r); } c.restore();
-    for(const m of marks) if(m.w===r.w){ place(c,r); glowSquares(c,m.loops,m.k,still||m.k!=='hint'?.95:.72+.28*sin(t*.0032),m.cells.every(x=>r.full.has(x))); } drawLive(c,r,t,li); }
+    for(const m of marks) if(m.w===r.w){ place(c,r); glowSquares(c,m.loops,m.k,still||m.k!=='hint'?.95:.72+.28*sin(w*.0032),m.cells.every(x=>r.full.has(x))); } drawLive(c,r,w,li); }
   if(ghost_&&R[ghost_.g.w].G) more=drawGhost(c,t)&&!still;
   c.setTransform(ratio,0,0,ratio,0,0); c.globalAlpha=1; c.globalCompositeOperation='multiply'; c.fillStyle=skyFill(c,li); if(li[1]<=0) c.fillRect(0,0,CW+1,CH+1);
   else { c.beginPath(); c.rect(0,0,CW+1,CH+1); for(const r of order){ place(c,r); trace(c,r.loops,-PAR,.12,false); } c.setTransform(ratio,0,0,ratio,0,0); c.fill('evenodd');              // when it's over the town lies in the dusk and the roofs in the light of their lamps
     for(const r of order){ place(c,r); const g=c.createRadialGradient(r.G.w/2,r.G.h/2,0,r.G.w/2,r.G.h/2,r.G.w*.68); g.addColorStop(0,skyMix(li,0,LIT)); g.addColorStop(1,skyMix(li,1,LIT)); c.fillStyle=g; trace(c,r.loops,-PAR,.12); c.fill(); } }
   c.globalCompositeOperation='source-over';
-  for(const r of order) drawLamps(c,r,t,li);
+  for(const r of order) drawLamps(c,r,t,w,li);
   for(const f of acts) if(UPON[f.k]&&!still) for(const r of order) if(f.w===r.w||f.k==='over'){ place(c,r); c.save(); UPON[f.k](c,f,t-f.t0,r); c.restore(); }
   if(still) for(const f of acts) if(f.ring&&f.w){ place(c,R[f.w]); glowSquares(c,f.ring,f.k==='wish'?'wish':'hint',.9); }
   c.restore(); return more; }
 const lively = () => !still&&!paused&&!!cv&&(atHome||qual!=='low'&&[R.A,R.B].some(r=>r.G&&(r.tops.length||r.hives.length)&&bigEnough(r))||L.b[1]>0||marks.some(m=>m.k==='hint'));
-function kick(){ if(!cv||paused||raf||clock!=null) return; clearTimeout(nap); nap=0; raf=requestAnimationFrame(tick); }
-function tick(){ raf=0; if(!cv||paused) return; const again=step(now()); if(clock!=null||!cv||raf||paused) return; if(again) raf=requestAnimationFrame(tick); else if(lively()&&!nap) nap=setTimeout(()=>{ nap=0; if(cv&&!paused&&!raf){ napped=true; raf=requestAnimationFrame(tick); } },50); }
+function kick(){ if(!cv) return; stirred=now(); if(paused||raf||clock!=null) return; if(!nap) last=stirred; clearTimeout(nap); nap=0; raf=requestAnimationFrame(tick); }
+function tick(){ raf=0; if(!cv||paused) return; const again=step(now()); if(clock!=null||!cv||raf||paused) return; if(again) raf=requestAnimationFrame(tick); else doze(); }
+function doze(){ if(nap||!lively()) return; const e=pace(); if(e) nap=setTimeout(()=>{ nap=0; if(cv&&!paused&&!raf){ napped=true; raf=requestAnimationFrame(tick); } },e);
+  else if(now()-stirred<60000) nap=setTimeout(()=>{ nap=0; if(cv&&!paused&&!raf) doze(); },1000); }      // at rest only because of a menu: look now and then whether it has gone
 let napped=false, wasMoving=false, handMoving=false;       // napped: this frame is only for the bees
 // One frame: move what moves, paint at most one whole roof, draw if anything changed. True when the next frame should follow at once.
 function step(t){ let moving=false, busy=false;
   if(glide){ stepGlide(t); moving=true; busy=!!glide; }
-  else if(atHome&&!still){ homeT+=clamp(t-last,0,80); const p=places('home'), dx=sin(homeT*.00011)*9, dy=cos(homeT*.00009)*8-8; for(const g of both){ const r=g(), b=p[r.w]; r.T={x:b.x+dx,y:b.y+dy,s:b.s}; } moving=true; }
-  last=t; if(clock!=null) for(const f of acts.slice()) if(t-f.t0>=f.d) done(f);
+  else if(atHome&&!still){ homeT+=clamp(t-last,0,120); const p=places('home'), dx=sin(homeT*.00011)*9, dy=cos(homeT*.00009)*8-8; for(const g of both){ const r=g(), b=p[r.w]; r.T={x:b.x+dx,y:b.y+dy,s:b.s}; } moving=true; }
+  air+=clamp(t-last,0,120); last=t; if(clock!=null) for(const f of acts.slice()) if(t-f.t0>=f.d) done(f);
   if(job){ stepTown(clock!=null?1e9:5); busy=busy||!!job; }
   let whole=0; for(const r of drawOrder().reverse()){ if(!r.G) continue; if(r.ls) bakeTiny(r); if(!stale(r)) continue; const want=wanted(r), all=!r.baked||!r.hi||r.baked.some(k=>!want.includes(k)), hidden=r.ls&&r.T.s*ratio<r.hs*.3;
     if(all&&clock==null&&(whole||hidden&&acts.length)){ busy=true; continue; } bake(r); if(all) whole++; dirty=true; }
@@ -373,7 +380,8 @@ function madeUp(id){ if(MADE[id]) return MADE[id]; const G=E.geo(id), g=new Int1
 // ---------- what the page calls ----------
 function measure(){ const b=cv.getBoundingClientRect(), dpr=window.devicePixelRatio||1; OX=b.left; OY=b.top; CW=Math.round(b.width||innerWidth); CH=Math.round(b.height||innerHeight); const most=(qual==='low'?1.4e6:qual==='high'?4e6:MAXPX)/(CW*CH); ratio=min(dpr,qual==='low'?2:3,Math.sqrt(most)); if(ratio<dpr) ratio=Math.floor(ratio*20)/20; ratio=max(ratio,.75); const w=Math.round(CW*ratio), h=Math.round(CH*ratio); if(cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; } dirty=true; }
 const fresh = () => { for(const g of both){ const r=g(); r.baked=null; r.loSig=''; } if(town) town=(drop(town.c),null); if(job) job=(drop(job.c),null); SHEET=SHEET&&(drop(SHEET.c),null); if(cv){ aim(true); } };
-function init(canvas,o={}){ if(cv) stop(); const c=canvas.getContext('2d',{alpha:false}); if(!c) throw new Error('no 2D canvas here'); cv=canvas; ctx=c; qual=o.gfx||'auto'; still=!!o.still; onMove=()=>{}; paused=false; R={A:roof('A'),B:roof('B')}; atHome=false; marks=[]; markKey='[]'; ghost_=null; acts=[]; glide=null; L.a=[0,0]; L.b=[0,0]; L.t=-1e6; L.d=1;
+function init(canvas,o={}){ if(cv) stop(); const c=canvas.getContext('2d',{alpha:false}); if(!c) throw new Error('no 2D canvas here'); cv=canvas; ctx=c; qual=o.gfx||'auto'; still=!!o.still; covered=o.covered||covered; stirred=now(); onMove=()=>{}; paused=false; R={A:roof('A'),B:roof('B')}; atHome=false; marks=[]; markKey='[]'; ghost_=null; acts=[]; glide=null; L.a=[0,0]; L.b=[0,0]; L.t=-1e6; L.d=1;
+  if(!ears){ ears=true; for(const e of ['pointerdown','pointermove','keydown','wheel']) addEventListener(e,touched,{passive:true,capture:true}); }
   cv.addEventListener('contextrestored',fresh); measure(); for(const g of both) setRoof(g(),'a'); aim(true); onMove=o.onMove||onMove; }
 function stop(){ if(!cv) return; cancelAnimationFrame(raf); clearTimeout(nap); raf=nap=0; for(const f of acts.slice()) done(f); cancelAnimationFrame(raf); raf=0; cv.removeEventListener('contextrestored',fresh); cv=ctx=null; FR=null; who='A'; onMove=()=>{}; glide=null; ghost_=null; marks=[]; town=job=null; for(const c of [...pool]) drop(c); SHEET=null; thumbs.clear(); for(const g of both){ const r=g(); r.hi=r.lo=r.baked=null; r.loSig=''; } }
 function gfx(q){ q=q||'auto'; if(q===qual) return; qual=q; if(cv){ measure(); aim(true); } }
@@ -408,6 +416,6 @@ function thumb(id,o,size){ const px=max(8,Math.round(min(size*min(3,window.devic
   thumbs.set(key,c); let sum=0; for(const t of thumbs.values()) sum+=t.width*t.height*4; for(const [k,t] of thumbs){ if(sum<=THUMBS) break; if(t===c) continue; thumbs.delete(k); sum-=t.width*t.height*4; } return c; }
 function home(jump){ if(!cv) return; if(!atHome) homeT=0; atHome=true; ghost_=null; marks=[]; markKey='[]'; for(const [w,id] of [['A','c'],['B','d']]){ setRoof(R[w],id); const g=madeUp(id); setGarden(R[w],g.beds,g.pots,0); } setLight(.5,0,0); aim(!!jump); dirty=true; }
 // for the tests: a clock that is moved by hand, everything finished at once, and what it all takes
-const test = {clock(t){ clock=t; if(t==null){ last=now(); kick(); } else { cancelAnimationFrame(raf); clearTimeout(nap); raf=nap=0; } }, step(t){ clock=t; dirty=true; for(let i=0;i<4&&step(t);i++); }, full(){ dirty=true; draw(now()); }, frame(){ cancelAnimationFrame(raf); raf=0; return step(now()); }, busy:()=>!!(glide||job||acts.length||[R.A,R.B].some(stale)||now()<L.t+L.d), stats, bytes, pool:()=>pool.size, live:()=>({raf,nap,cv:!!cv,acts:acts.length}), T:w=>R[w].T, get ratio(){ return ratio; }};
+const test = {clock(t){ clock=t; if(t==null){ last=now(); kick(); } else { cancelAnimationFrame(raf); clearTimeout(nap); raf=nap=0; } }, step(t){ clock=t; dirty=true; for(let i=0;i<4&&step(t);i++); }, full(){ dirty=true; draw(now()); }, frame(){ cancelAnimationFrame(raf); raf=0; return step(now()); }, busy:()=>!!(glide||job||acts.length||[R.A,R.B].some(stale)||now()<L.t+L.d), stats, bytes, pool:()=>pool.size, live:()=>({raf,nap,cv:!!cv,acts:acts.length}), age(ms){ stirred=now()-ms; }, get air(){ return air; }, T:w=>R[w].T, get ratio(){ return ratio; }};
 return {init,gfx,resize,pause,frame,look,sync,play,rush,ghost,mark,cellAt,at,roofAt,thumb,onThumb:null,home,stop,test};
 })();

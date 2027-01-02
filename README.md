@@ -52,4 +52,5 @@ NET, NEAR, SYNC, SND and ALERT in the page are shared with the other games: chan
 - `tests/taps.py` whole games with real touches only, on six screen sizes and in Safari's engine
 - `tests/screens.py` every screen size with the foldable iPhone's clock corner; `tests/appside.py` the app's hooks and offline
 - `tests/flat_check.py`, `tests/world_check.py`, `tests/sfx_check.py` the two views and the sounds, measured. The limit of 490k triangles in a frame that redraws shadows is there to notice growth (the tablet's title view needs 480,597); how fast a real iPhone draws hasn't been measured
+- `tests/rest.py` a game nobody touches: fewer pictures after 20 seconds, none after a minute, in both views, and back at once with a touch or a move; `real` also waits the minute out with two devices
 - `tools/match.py`, `tools/tune.py` how strong the computer is and how even the two seats are
